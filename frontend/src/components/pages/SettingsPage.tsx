@@ -2,11 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { motion, AnimatePresence } from "framer-motion";
 import { createPortal } from "react-dom";
-import { HardDrive, ChevronRight, Palette, Globe, Cloud, Server, Database, CheckCircle, Trash2, Network, Shield, ShieldAlert, ShieldCheck, ExternalLink, BookOpen, KeyRound, LogOut, UserX, CircleHelp, XCircle, RefreshCw, Gauge, Copy, X, PackageCheck, Layers } from "lucide-react";
+import { HardDrive, ChevronRight, Palette, Globe, Cloud, Server, Database, CheckCircle, Trash2, Network, Shield, ShieldAlert, ShieldCheck, ExternalLink, BookOpen, KeyRound, LogOut, UserX, CircleHelp, XCircle, RefreshCw, Gauge, Copy, X, Layers } from "lucide-react";
 import { Button } from "../ui/Button";
 import { LanguageToggle } from "../ui/LanguageToggle";
 import { cn } from "../../lib/utils";
-import { fileApi, type AdvancedTaskSettings, type StorageAccount, type StorageConfig, type StorageStats, type TelegramBotPublicConfig, type UpdateStatus } from "../../services/api";
+import { fileApi, type AdvancedTaskSettings, type StorageAccount, type StorageConfig, type StorageStats, type TelegramBotPublicConfig } from "../../services/api";
 import { isTrustedOAuthPopupMessage } from "../../services/oauthPopupMessage";
 import { monitorOAuthPopup } from "../../services/oauthPopupFlow";
 import { synchronizeStorageConfig } from "../../services/storageConfigSynchronization";
@@ -19,7 +19,6 @@ import { TelegramUserAccountsPanel } from "./TelegramUserAccountsPanel";
 import { AppUpdate } from './AppUpdate';
 import { Card, CardHeader } from '../ui/Card';
 import { underlineTabClass } from '../ui/Tabs';
-import { updateStatusKey } from '../../services/updateStatus';
 import { Switch } from '../ui/Switch';
 import { useTheme } from '../../hooks/useTheme';
 
@@ -227,15 +226,13 @@ const ActionDialog = ({ state, input, onInput, onCancel, onConfirm }: {
 };
 
 export const SettingsPage = ({ storageStats, onSignedOut, onOpenTasksForAccount, onStorageConfigChanged, onStorageStatsRefresh, activeSection, onSectionChange }: SettingsPageProps) => {
-    const { t, i18n } = useTranslation();
+    const { t } = useTranslation();
 
     const oauthPopupCleanupRef = useRef<(() => void) | null>(null);
     const oauthPopupRef = useRef<Window | null>(null);
     const [actionDialog, setActionDialog] = useState<ActionDialogState | null>(null);
     const [actionNotice, setActionNotice] = useState<ActionNoticeState | null>(null);
     const [actionDialogInput, setActionDialogInput] = useState('');
-    const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
-    const [isCheckingUpdates, setIsCheckingUpdates] = useState(false);
 
     const closeActionNotice = useCallback(() => {
         setActionNotice(null);
@@ -555,25 +552,6 @@ export const SettingsPage = ({ storageStats, onSignedOut, onOpenTasksForAccount,
         oauthPopupRef.current?.close();
     }, []);
 
-    const handleCheckForUpdates = async () => {
-        if (isCheckingUpdates) return;
-        setIsCheckingUpdates(true);
-        try {
-            const status = await fileApi.checkForUpdates();
-            setUpdateStatus(status);
-            window.dispatchEvent(new CustomEvent('tgvault:update-status', { detail: status }));
-            await showNotice(status.updateAvailable
-                ? t('updates.found', { version: status.latestVersion })
-                : status.stale || status.error ? t('updates.checkFailed')
-                : !status.latestVersion ? t('updates.noUpdate')
-                : t('updates.alreadyLatest', { version: status.currentVersion }));
-        } catch (error: unknown) {
-            await showNotice(errorMessage(error) || t('settings.remaining.copy.175'), t('settings.remaining.copy.176'));
-        } finally {
-            setIsCheckingUpdates(false);
-        }
-    };
-
     useEffect(() => {
         if (!probeFeedback) return;
         const timer = window.setTimeout(() => setProbeFeedback(null), 4_000);
@@ -600,8 +578,7 @@ export const SettingsPage = ({ storageStats, onSignedOut, onOpenTasksForAccount,
     useEffect(() => {
         const loadConfig = async () => {
             try {
-                const [, , , versionStatus] = await Promise.all([reloadStorageConfig(), reloadAdvancedTasks(), reloadTelegramBotConfig(), fileApi.getUpdateStatus()]);
-                setUpdateStatus(versionStatus);
+                await Promise.all([reloadStorageConfig(), reloadAdvancedTasks(), reloadTelegramBotConfig()]);
             } catch (error) {
                 console.error("Failed to load storage config:", error);
             }
@@ -1130,31 +1107,6 @@ export const SettingsPage = ({ storageStats, onSignedOut, onOpenTasksForAccount,
             {/* Theme controls live in the global header so appearance is reachable from every page. */}
             </SettingsSection>
             <SettingsSection title={t('updates.settingsTitle')}>
-                <SettingsRow
-                    icon={PackageCheck}
-                    label="TG Vault"
-                    description={updateStatus?.checkedAt
-                        ? `${t('updates.lastChecked', { time: new Date(updateStatus.checkedAt).toLocaleString(i18n.resolvedLanguage || i18n.language) })}${updateStatus.stale ? t('updates.staleSuffix') : ''}`
-                        : updateStatus?.enabled === false ? t('updates.disabled') : t('updates.notChecked')}
-                    stackActionOnMobile
-                    action={
-                        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
-                            <span className="text-xs text-muted-foreground">{t('updates.current', { version: updateStatus?.currentVersion || '—' })}</span>
-                            <span className={cn("rounded-full px-2 py-1 text-xs font-semibold", updateStatus?.updateAvailable ? "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-200" : "bg-muted text-muted-foreground")}>
-                                {t(updateStatusKey(updateStatus, isCheckingUpdates), { version: updateStatus?.latestVersion })}
-                            </span>
-                            {updateStatus?.releaseUrl && (
-                                <a href={updateStatus.releaseUrl} target="_blank" rel="noopener noreferrer" className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2.5 text-xs font-medium hover:bg-muted">
-                                    {t('updates.releaseNotes')} <ExternalLink className="h-3.5 w-3.5" />
-                                </a>
-                            )}
-                            <Button size="sm" variant="outline" disabled={isCheckingUpdates || updateStatus?.enabled === false} onClick={() => void handleCheckForUpdates()}>
-                                {isCheckingUpdates ? <IndeterminateSpinner label={t('updates.checking')} size="sm" /> : <RefreshCw className="h-3.5 w-3.5" />}
-                                {t('updates.checkNow')}
-                            </Button>
-                        </div>
-                    }
-                />
                 <AppUpdate />
             </SettingsSection>
             </>}

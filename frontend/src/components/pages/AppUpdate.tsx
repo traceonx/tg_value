@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Download, RefreshCw, RotateCw, ShieldCheck, Globe } from 'lucide-react';
+import { Download, ExternalLink, Globe, RefreshCw, RotateCw, ShieldCheck } from 'lucide-react';
 import { Button } from '../ui/Button';
+import { Chip, type Tone } from '../ui/Chip';
 import { Dialog } from '../ui/Dialog';
 import { IndeterminateSpinner } from '../ui/IndeterminateSpinner';
 import { Switch } from '../ui/Switch';
@@ -11,7 +12,7 @@ import { systemClient, type AppUpdateStatus } from '../../services/clients/syste
 const INTERVAL_HOURS = [1, 6, 12, 24] as const;
 
 export function AppUpdate() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const [status, setStatus] = useState<AppUpdateStatus | null>(null);
     const [loading, setLoading] = useState(true);
     const [busyAction, setBusyAction] = useState<'check' | 'download' | 'restart' | 'config' | null>(null);
@@ -115,6 +116,19 @@ export function AppUpdate() {
         }
     };
 
+    const statusBadge = (): { label: string; tone: Tone } | null => {
+        if (loading) return null;
+        if (reconnecting || status?.phase === 'restarting') return { label: t('updates.app.restarting'), tone: 'info' };
+        if (status?.phase === 'downloading') return { label: `${status.progress}%`, tone: 'primary' };
+        if (status?.canInstall) return { label: t('updates.app.restartButton'), tone: 'success' };
+        if (status?.updateAvailable && status.latestVersion) {
+            return { label: t('updates.latest', { version: status.latestVersion }), tone: 'info' };
+        }
+        if (status?.phase === 'failed') return { label: t('updates.checkFailed'), tone: 'danger' };
+        if (status) return { label: t('updates.upToDate'), tone: 'neutral' };
+        return null;
+    };
+
     const describeState = (): string => {
         if (loading) return t('updates.app.loading');
         if (reconnecting || status?.phase === 'restarting') return t('updates.app.reconnecting');
@@ -146,19 +160,32 @@ export function AppUpdate() {
 
     const isDownloading = status?.phase === 'downloading' || busyAction === 'download';
     const isRestarting = status?.phase === 'restarting' || reconnecting || busyAction === 'restart';
+    const badge = statusBadge();
+    const versionText = status
+        ? `${t('updates.current', { version: status.currentVersion })}${status.currentRevision ? ` (${status.currentRevision.slice(0, 7)})` : ''}`
+        : '';
 
     return (
         <div className="divide-y divide-border/70">
-            {/* Primary in-app update row */}
+            {/* Unified version & in-app self-update row */}
             <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                             <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                         </span>
-                        <span className="text-sm font-medium text-foreground">{t('updates.app.title')}</span>
+                        <span className="text-sm font-semibold text-foreground">TG Vault</span>
+                        {versionText && (
+                            <span className="text-xs text-muted-foreground tabular-nums">{versionText}</span>
+                        )}
+                        {badge && <Chip tone={badge.tone}>{badge.label}</Chip>}
                     </div>
                     <p className="text-xs leading-5 text-muted-foreground sm:pl-10">{describeState()}</p>
+                    {status?.lastCheckedAt && (
+                        <p className="text-[11px] text-muted-foreground/80 sm:pl-10 tabular-nums">
+                            {t('updates.lastChecked', { time: new Date(status.lastCheckedAt).toLocaleString(i18n.resolvedLanguage || i18n.language) })}
+                        </p>
+                    )}
                     {isDownloading && status && (
                         <div className="pt-1 sm:pl-10">
                             <div className="h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-muted">
@@ -175,6 +202,16 @@ export function AppUpdate() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                    {status?.releaseUrl && (
+                        <a
+                            href={status.releaseUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex h-9 items-center gap-1 rounded-[8px] border border-input bg-card/80 px-3 text-xs font-medium text-foreground transition-colors hover:bg-primary/[0.06]"
+                        >
+                            {t('updates.releaseNotes')} <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                    )}
                     <Button
                         size="sm"
                         variant="outline"
