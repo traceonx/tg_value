@@ -34,6 +34,7 @@ import { applyPersistedOrphanCleanupSetting, startPeriodicCleanup } from './serv
 import { logRuntimeConfigSummary, validateRuntimeConfig } from './utils/runtimeConfig.js';
 import { APP_VERSION } from './services/appVersion.js';
 import { createUpdateChecker } from './services/updateChecker.js';
+import { getAppUpdater } from './services/appUpdater.js';
 
 dotenv.config();
 const runtimeConfigSummary = validateRuntimeConfig();
@@ -310,6 +311,9 @@ async function initializeApplication(): Promise<void> {
         }, intervalMs);
         updateCheckTimer.unref?.();
     }
+    void getAppUpdater().startScheduler().catch(error => {
+        console.warn('启动应用内自动更新调度器失败:', error);
+    });
 }
 
 async function startApplication(): Promise<void> {

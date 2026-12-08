@@ -13,8 +13,11 @@ test('update API requires Web authentication and never caches status', () => {
     assert.match(route, /router\.get\('\/update-status', requireAuth/);
     assert.match(route, /router\.post\('\/update-check', requireAuth, manualCheckLimiter/);
     assert.match(route, /Cache-Control', 'no-store'/);
-    assert.match(route, /router\.get\('\/docker-update', requireAuth/);
-    assert.match(route, /router\.post\('\/docker-update', requireAuth, manualCheckLimiter/);
+    assert.match(route, /router\.get\('\/app-update', requireAuth/);
+    assert.match(route, /router\.post\('\/app-update\/check', requireAuth, manualCheckLimiter/);
+    assert.match(route, /router\.post\('\/app-update\/download', requireAuth, manualCheckLimiter/);
+    assert.match(route, /router\.post\('\/app-update\/restart', requireAuth, manualCheckLimiter/);
+    assert.match(route, /router\.put\('\/app-update\/config', requireAuth/);
     assert.match(route, /req\.is\('application\/json'\)/);
     assert.match(route, /req\.body\?\.confirm !== true/);
 });

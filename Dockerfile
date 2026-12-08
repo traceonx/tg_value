@@ -44,6 +44,8 @@ RUN chmod +x /usr/local/bin/tg-vault-entrypoint
 # Legacy temporary paths are relative to cwd; keep all runtime writes on the volume.
 WORKDIR /data
 ENV NODE_ENV=production PORT=51947 FRONTEND_DIR=/app/public \
+    TG_VAULT_IN_APP_UPDATE=true TG_VAULT_UPDATE_DIR=/data/updates \
+    TG_VAULT_IMAGE_REVISION=$SOURCE_REVISION SOURCE_REVISION=$SOURCE_REVISION \
     COOKIE_SECURE=false TRUST_PROXY=loopback \
     UPLOAD_DIR=/data/uploads THUMBNAIL_DIR=/data/thumbnails \
     PREVIEW_DIR=/data/previews CHUNK_DIR=/data/chunks \

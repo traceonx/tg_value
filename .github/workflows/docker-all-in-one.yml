@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: nas-image-${{ github.ref }}
   cancel-in-progress: true
@@ -117,3 +117,60 @@ jobs:
             -t "$IMAGE:docker-hub" -t "$IMAGE:latest" -t "$IMAGE:$REVISION" \
             "${sources[@]}"
           retry docker buildx imagetools inspect "$IMAGE:$REVISION"
+
+  publish-bundle:
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/docker-hub'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - run: npm ci && npm run build
+        working-directory: backend
+      - run: npm ci && VITE_API_URL="" npm run build
+        working-directory: frontend
+      - name: Pack verified in-app update bundle
+        env:
+          REVISION: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./backend/package.json').version")
+          short_sha="${REVISION:0:7}"
+          mkdir -p /tmp/tg-bundle/dist /tmp/tg-bundle/public
+          cp -r backend/dist/* /tmp/tg-bundle/dist/
+          cp -r frontend/dist/* /tmp/tg-bundle/public/
+          node -e "
+            const fs = require('fs');
+            const manifest = {
+              version: process.argv[1],
+              revision: process.argv[2],
+              builtAt: new Date().toISOString(),
+            };
+            fs.writeFileSync('/tmp/tg-bundle/bundle-manifest.json', JSON.stringify(manifest, null, 2));
+            fs.writeFileSync('bundle-manifest.json', JSON.stringify(manifest, null, 2));
+          " "$version" "$REVISION"
+          tar -czf tg-vault-bundle.tar.gz -C /tmp/tg-bundle dist public bundle-manifest.json
+          sha256sum tg-vault-bundle.tar.gz > tg-vault-bundle.tar.gz.sha256
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "short_sha=$short_sha" >> "$GITHUB_OUTPUT"
+        id: bundle
+      - name: Publish rolling GitHub Release for in-app updates
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          title="TG Vault v${{ steps.bundle.outputs.version }} (${{ steps.bundle.outputs.short_sha }})"
+          notes="$(git log -1 --pretty='format:%s%n%n%b')"
+          if gh release view latest >/dev/null 2>&1; then
+            gh release edit latest --title "$title" --notes "$notes" --target "${{ github.sha }}"
+            gh release upload latest tg-vault-bundle.tar.gz tg-vault-bundle.tar.gz.sha256 bundle-manifest.json --clobber
+          else
+            gh release create latest tg-vault-bundle.tar.gz tg-vault-bundle.tar.gz.sha256 bundle-manifest.json \
+              --title "$title" --notes "$notes" --target "${{ github.sha }}"
+          fi

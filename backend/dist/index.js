@@ -3620,7 +3620,7 @@ import fs16 from "fs";
 import path23 from "path";
 
 // src/middleware/signedUrl.ts
-import crypto21 from "crypto";
+import crypto22 from "crypto";
 
 // src/utils/config.ts
 init_secretStore();
@@ -20454,7 +20454,7 @@ import { NewMessage } from "telegram/events/index.js";
 import { Raw as Raw2 } from "telegram/events/index.js";
 import fs15 from "fs";
 import path22 from "path";
-import crypto20 from "crypto";
+import crypto21 from "crypto";
 init_db();
 init_authSettings();
 
@@ -20641,369 +20641,13 @@ function buildSubscriptionManagePanel(rows, page, locale = DEFAULT_LOCALE) {
 // src/services/telegramBot.ts
 init_settings();
 
-// src/services/dockerUpdater.ts
-import http from "node:http";
+// src/services/appUpdater.ts
+init_settings();
+import crypto20 from "node:crypto";
+import { execFile } from "node:child_process";
 import fs14 from "node:fs";
 import path21 from "node:path";
-import os3 from "node:os";
-import { createHash as createHash2, randomUUID as randomUUID5 } from "node:crypto";
-var SOCKET = "/var/run/docker.sock";
-var IMAGE = "containrrr/watchtower:1.7.1";
-var LABEL = "io.tg-vault.update-job";
-var DockerError = class extends Error {
-  constructor(status) {
-    super(`Docker API returned ${status}`);
-    this.status = status;
-  }
-  status;
-};
-var dockerRequest = (method, route, body, timeout = 1e4) => new Promise((resolve, reject) => {
-  const payload = body === void 0 ? void 0 : JSON.stringify(body);
-  const req = http.request({
-    socketPath: SOCKET,
-    path: route,
-    method,
-    headers: payload ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) } : {}
-  }, (res) => {
-    const chunks = [];
-    let size = 0;
-    res.on("data", (chunk) => {
-      size += chunk.length;
-      if (size > 8 * 1024 * 1024) {
-        req.destroy(new Error("Docker response too large"));
-        return;
-      }
-      chunks.push(chunk);
-    });
-    res.on("error", reject);
-    res.on("end", () => {
-      const status = res.statusCode || 500;
-      if (status < 200 || status >= 300) reject(new DockerError(status));
-      else resolve(Buffer.concat(chunks).toString("utf8"));
-    });
-  });
-  const timer = setTimeout(() => req.destroy(new Error("Docker request timed out")), timeout);
-  req.on("close", () => clearTimeout(timer));
-  req.on("error", reject);
-  req.end(payload);
-});
-function readSummary(logs) {
-  for (const line of logs.split("\n").reverse()) {
-    try {
-      const row = JSON.parse(line);
-      if (row.msg !== "Session done") continue;
-      const values = [row.Scanned, row.Updated, row.Failed].map(Number);
-      if (!values.every((value) => Number.isInteger(value) && value >= 0)) return null;
-      return { scanned: values[0], updated: values[1], failed: values[2] };
-    } catch {
-    }
-  }
-  return null;
-}
-function createDockerUpdater(options = {}) {
-  const enabled = options.enabled ?? process.env.DOCKER_UPDATE_ENABLED === "true";
-  const stateFile = options.stateFile ?? "/data/docker-update.json";
-  const hostname = options.hostname ?? os3.hostname();
-  const request = options.request ?? dockerRequest;
-  let job = { phase: "idle" };
-  let corrupt = false;
-  let preparing = false;
-  let checking;
-  let lastError = "";
-  if (enabled && fs14.existsSync(stateFile)) {
-    try {
-      job = JSON.parse(fs14.readFileSync(stateFile, "utf8"));
-      if (!job || !["idle", "preparing", "running", "success", "unchanged", "failed"].includes(job.phase)) throw new Error("Invalid Docker update state");
-      if (["preparing", "running"].includes(job.phase) && (!job.id || !job.helper || !job.target || !job.image)) throw new Error("Incomplete Docker update state");
-    } catch {
-      corrupt = true;
-      job = { phase: "failed" };
-    }
-  }
-  const save = () => {
-    fs14.mkdirSync(path21.dirname(stateFile), { recursive: true });
-    fs14.writeFileSync(`${stateFile}.tmp`, JSON.stringify(job), { mode: 384 });
-    fs14.renameSync(`${stateFile}.tmp`, stateFile);
-  };
-  const inspect = async (name) => JSON.parse(await request("GET", `/containers/${encodeURIComponent(name)}/json`));
-  const busy = () => job.phase === "preparing" || job.phase === "running";
-  const self = async () => {
-    if (!/^[a-f0-9]{12,64}$/.test(hostname)) throw new Error("Default Docker hostname required");
-    let container;
-    try {
-      container = await inspect(hostname);
-    } catch (error) {
-      if (!(error instanceof DockerError) || error.status !== 404 || !job.target) throw error;
-      container = await inspect(job.target);
-    }
-    const recordedSelf = job.target && container.Name === `/${job.target}` && container.Config.Hostname === hostname;
-    if (!container.Id.startsWith(hostname) && !recordedSelf || !container.State.Running || !container.Name.startsWith("/")) throw new Error("Cannot identify this container");
-    if (container.Config.Image.includes("@sha256:") || container.Config.Image.startsWith("sha256:")) throw new Error("A mutable image tag is required");
-    if (!container.Mounts?.some((mount) => mount.Destination === "/data" && mount.RW)) throw new Error("Persistent /data required");
-    if (!container.Mounts?.some((mount) => mount.Destination === SOCKET && mount.Source === SOCKET)) throw new Error("Standard Docker socket mount required");
-    const labels = container.Config.Labels || {};
-    if (labels["com.docker.swarm.service.name"] || labels["com.centurylinklabs.watchtower.enable"] === "false" || labels["com.centurylinklabs.watchtower.monitor-only"] === "true") throw new Error("Container does not permit updates");
-    return container;
-  };
-  const reconcile = async () => {
-    if (preparing && busy() || !job.helper || !job.id) return;
-    let helper;
-    try {
-      helper = await inspect(job.helper);
-    } catch (error) {
-      if (error instanceof DockerError && error.status === 404) {
-        if (busy()) job.phase = "failed";
-        delete job.helper;
-        save();
-        return;
-      }
-      throw error;
-    }
-    if (helper.Config.Labels?.[LABEL] !== job.id) throw new Error("Updater identity mismatch");
-    if (helper.State.Running) return;
-    if (busy()) {
-      const logs = await request("GET", `/containers/${encodeURIComponent(job.helper)}/logs?stdout=1&stderr=1&tail=200`);
-      fs14.writeFileSync(path21.join(path21.dirname(stateFile), "docker-update.log"), logs.slice(-32768), { mode: 384 });
-      const summary = readSummary(logs);
-      if (helper.State.Status !== "exited" || helper.State.ExitCode !== 0 || !summary || summary.failed || summary.scanned !== 1) {
-        job.phase = "failed";
-      } else {
-        const target = await inspect(job.target);
-        if (!target.State.Running || target.State.Health?.Status === "unhealthy") job.phase = "failed";
-        else if (target.State.Health?.Status === "starting") return;
-        else if (target.State.Health?.Status !== "healthy") job.phase = "failed";
-        else if (summary.updated === 1 && target.Image !== job.image) job.phase = "success";
-        else if (summary.updated === 0 && target.Image === job.image) job.phase = "unchanged";
-        else job.phase = "failed";
-      }
-      save();
-    }
-    await request("DELETE", `/containers/${encodeURIComponent(job.helper)}`);
-    delete job.helper;
-    save();
-  };
-  const refresh = () => {
-    if (!checking) checking = reconcile().finally(() => {
-      checking = void 0;
-    });
-    return checking;
-  };
-  const status = async () => {
-    if (!enabled) return { enabled: false, available: false, phase: "idle" };
-    if (corrupt) return { enabled, available: false, phase: "failed" };
-    try {
-      await refresh();
-      await self();
-      lastError = "";
-      return { enabled, available: true, phase: job.phase, startedAt: job.startedAt };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      if (message !== lastError) console.warn("Docker upgrade unavailable:", message);
-      lastError = message;
-      return { enabled, available: false, phase: job.phase, startedAt: job.startedAt };
-    }
-  };
-  const prepare = async (apiVersion, socket) => {
-    try {
-      try {
-        await request("GET", `/images/${encodeURIComponent(IMAGE)}/json`);
-      } catch (error) {
-        if (!(error instanceof DockerError) || error.status !== 404) throw error;
-        const pull = await request("POST", `/images/create?fromImage=${encodeURIComponent("containrrr/watchtower")}&tag=1.7.1`, void 0, 6e5);
-        for (const line of pull.split("\n").filter(Boolean)) {
-          const row = JSON.parse(line);
-          if (row.error || row.errorDetail) throw new Error("Updater image pull failed");
-        }
-      }
-      await request("POST", `/containers/create?name=${encodeURIComponent(job.helper)}`, {
-        Image: IMAGE,
-        Cmd: ["--run-once", "--log-format", "JSON", "--stop-timeout", "60s", job.target],
-        Env: [`DOCKER_API_VERSION=${apiVersion}`, `DOCKER_HOST=unix://${SOCKET}`],
-        Tty: true,
-        Labels: { [LABEL]: job.id, "com.centurylinklabs.watchtower.enable": "false" },
-        HostConfig: {
-          Binds: [`${socket}:${SOCKET}`],
-          RestartPolicy: { Name: "no" },
-          LogConfig: { Type: "json-file", Config: { "max-size": "1m", "max-file": "1" } }
-        }
-      });
-      job.phase = "running";
-      save();
-      await request("POST", `/containers/${encodeURIComponent(job.helper)}/start`);
-    } catch (error) {
-      console.error("Docker update preparation failed:", error);
-      if (job.phase !== "running") {
-        job.phase = "failed";
-        save();
-      }
-    } finally {
-      preparing = false;
-    }
-  };
-  const start = async () => {
-    if (!enabled) throw new DockerError(403);
-    if (corrupt) throw new DockerError(503);
-    if (preparing || busy()) throw new DockerError(409);
-    preparing = true;
-    try {
-      await refresh();
-      const target = await self();
-      const version2 = JSON.parse(await request("GET", "/version"));
-      if (!/^1\.\d+$/.test(version2.ApiVersion)) throw new Error("Invalid Docker API version");
-      const name = target.Name.slice(1);
-      job = {
-        phase: "preparing",
-        id: randomUUID5(),
-        target: name,
-        image: target.Image,
-        helper: `tg-vault-update-${createHash2("sha256").update(name).digest("hex").slice(0, 16)}`,
-        startedAt: (/* @__PURE__ */ new Date()).toISOString()
-      };
-      save();
-      void prepare(version2.ApiVersion, SOCKET).catch((error) => console.error("Could not persist Docker update result:", error));
-      return { enabled, available: true, phase: job.phase, startedAt: job.startedAt };
-    } catch (error) {
-      preparing = false;
-      throw error;
-    }
-  };
-  const hasRemoteUpdate = async () => {
-    if (!enabled) throw new DockerError(403);
-    if (corrupt) throw new DockerError(503);
-    const target = await self();
-    const image = target.Config.Image;
-    const local = JSON.parse(await request("GET", `/images/${encodeURIComponent(image)}/json`));
-    const remote = JSON.parse(await request("GET", `/distribution/${image.split("/").map(encodeURIComponent).join("/")}/json`, void 0, 3e4));
-    const digest = remote.Descriptor?.digest;
-    if (!digest || !/^sha256:[a-f0-9]{64}$/.test(digest)) throw new Error("Registry returned no image digest");
-    return !(local.RepoDigests || []).some((entry) => entry.endsWith(`@${digest}`));
-  };
-  const busyNow = () => preparing || busy();
-  const lastJob = () => ({ phase: job.phase, startedAt: job.startedAt });
-  const timer = enabled && options.monitor !== false ? setInterval(() => {
-    if (job.helper && !preparing) void refresh().catch(() => void 0);
-  }, 5e3) : void 0;
-  timer?.unref();
-  return { enabled, status, start, hasRemoteUpdate, isBusy: busyNow, lastJob, close: () => {
-    if (timer) clearInterval(timer);
-  } };
-}
-
-// src/services/dockerAutoUpdate.ts
-init_settings();
-var DOCKER_AUTO_UPDATE_INTERVALS = [5, 10, 15, 30, 60, 180, 360, 720, 1440];
-var DEFAULT_DOCKER_AUTO_UPDATE_INTERVAL = 5;
-var ENABLED_KEY = "docker_auto_update_enabled";
-var INTERVAL_KEY = "docker_auto_update_interval_minutes";
-var RETRY_BACKOFF_MS = 60 * 6e4;
-function normalizeDockerAutoUpdateInterval(value) {
-  const minutes = Number(value);
-  if (!DOCKER_AUTO_UPDATE_INTERVALS.includes(minutes)) {
-    throw new Error(`Interval must be one of ${DOCKER_AUTO_UPDATE_INTERVALS.join("/")} minutes`);
-  }
-  return minutes;
-}
-var settingsDockerAutoUpdateStore = {
-  async load() {
-    const enabled = await getSetting(ENABLED_KEY, "false");
-    const interval = await getSetting(INTERVAL_KEY, String(DEFAULT_DOCKER_AUTO_UPDATE_INTERVAL));
-    let intervalMinutes = DEFAULT_DOCKER_AUTO_UPDATE_INTERVAL;
-    try {
-      intervalMinutes = normalizeDockerAutoUpdateInterval(interval);
-    } catch {
-    }
-    return { enabled: enabled === "true", intervalMinutes };
-  },
-  async save(config) {
-    await setSettings([[ENABLED_KEY, String(config.enabled)], [INTERVAL_KEY, String(config.intervalMinutes)]]);
-  }
-};
-function createDockerAutoUpdater(options) {
-  const { updater: updater2 } = options;
-  const store = options.store ?? settingsDockerAutoUpdateStore;
-  const now = options.now ?? Date.now;
-  const log = options.log ?? console;
-  let config = null;
-  let lastCheckedAt;
-  let lastResult;
-  let running = null;
-  const getConfig = async () => {
-    if (!config) config = await store.load();
-    return config;
-  };
-  const check = async () => {
-    if (updater2.isBusy()) return "busy";
-    const job = updater2.lastJob();
-    const startedAt = job.startedAt ? Date.parse(job.startedAt) : NaN;
-    if ((job.phase === "failed" || job.phase === "unchanged") && now() - startedAt < RETRY_BACKOFF_MS) return "backoff";
-    if (!(await updater2.status()).available) return "unavailable";
-    if (!await updater2.hasRemoteUpdate()) return "latest";
-    log.log("[Docker auto update] New image found, starting upgrade");
-    await updater2.start();
-    return "started";
-  };
-  const tick = () => {
-    if (running) return running;
-    running = (async () => {
-      if (!updater2.enabled) return null;
-      const current3 = await getConfig();
-      if (!current3.enabled) return null;
-      if (lastCheckedAt !== void 0 && now() - lastCheckedAt < current3.intervalMinutes * 6e4) return null;
-      lastCheckedAt = now();
-      try {
-        lastResult = await check();
-      } catch (error) {
-        lastResult = "error";
-        log.warn("[Docker auto update] Check failed:", error instanceof Error ? error.message : error);
-      }
-      return lastResult;
-    })().finally(() => {
-      running = null;
-    });
-    return running;
-  };
-  const state = async () => {
-    const current3 = await getConfig();
-    const available = updater2.enabled && (await updater2.status()).available;
-    const next = current3.enabled && lastCheckedAt !== void 0 ? lastCheckedAt + current3.intervalMinutes * 6e4 : void 0;
-    return {
-      ...current3,
-      available,
-      intervals: DOCKER_AUTO_UPDATE_INTERVALS,
-      lastCheckedAt: lastCheckedAt === void 0 ? void 0 : new Date(lastCheckedAt).toISOString(),
-      lastResult,
-      nextCheckAt: next === void 0 ? void 0 : new Date(next).toISOString()
-    };
-  };
-  const configure = async (input) => {
-    if (typeof input.enabled !== "boolean") throw new Error("enabled must be a boolean");
-    const next = { enabled: input.enabled, intervalMinutes: normalizeDockerAutoUpdateInterval(input.intervalMinutes) };
-    await store.save(next);
-    config = next;
-    lastCheckedAt = void 0;
-    log.log(`[Docker auto update] ${next.enabled ? `enabled, every ${next.intervalMinutes} min` : "disabled"}`);
-    return state();
-  };
-  const timer = updater2.enabled && options.monitor !== false ? setInterval(() => {
-    void tick().catch(() => void 0);
-  }, options.tickMs ?? 6e4) : void 0;
-  timer?.unref();
-  return { tick, state, configure, close: () => {
-    if (timer) clearInterval(timer);
-  } };
-}
-
-// src/services/dockerUpdateRuntime.ts
-var updater;
-var autoUpdater;
-function getDockerUpdater() {
-  updater ??= createDockerUpdater();
-  return updater;
-}
-function getDockerAutoUpdater() {
-  autoUpdater ??= createDockerAutoUpdater({ updater: getDockerUpdater() });
-  return autoUpdater;
-}
+import { promisify } from "node:util";
 
 // package.json
 var package_default = {
@@ -21293,73 +20937,563 @@ var packageVersion = normalizeVersion(package_default.version);
 if (!packageVersion) throw new Error(`backend/package.json contains an invalid release version: ${package_default.version}`);
 var APP_VERSION = packageVersion;
 
-// src/services/telegramDockerUpdate.ts
-var TELEGRAM_UPDATE_CALLBACK_PREFIX = "upd_";
-function parseTelegramUpdateAction(data) {
-  const action = data.startsWith(TELEGRAM_UPDATE_CALLBACK_PREFIX) ? data.slice(TELEGRAM_UPDATE_CALLBACK_PREFIX.length) : "";
-  return ["check", "apply", "confirm", "cancel"].find((value) => value === action) ?? null;
-}
-async function checkTelegramDockerUpdate(updater2) {
-  if (!updater2.enabled) return { kind: "disabled" };
+// src/services/appUpdater.ts
+var execFileAsync = promisify(execFile);
+var APP_UPDATE_RESTART_EXIT_CODE = 75;
+var APP_UPDATE_CONFIG_KEY = "app_auto_update_config_v1";
+var ALLOWED_CHECK_INTERVAL_HOURS = [1, 6, 12, 24];
+var BUNDLE_ASSET_NAME = "tg-vault-bundle.tar.gz";
+var CHECKSUM_ASSET_NAME = "tg-vault-bundle.tar.gz.sha256";
+var MANIFEST_ASSET_NAME = "bundle-manifest.json";
+var REQUEST_TIMEOUT_MS2 = 15e3;
+var DOWNLOAD_TIMEOUT_MS = 5 * 6e4;
+var MAX_RETRIES = 3;
+var AppUpdateError = class extends Error {
+  constructor(status, code, message) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.name = "AppUpdateError";
+  }
+  status;
+  code;
+};
+function normalizeGithubProxy(raw) {
+  const trimmed = String(raw ?? "").trim();
+  if (!trimmed) return "";
+  let parsed;
   try {
-    const status = await updater2.status();
-    if (!status.enabled) return { kind: "disabled" };
-    if (updater2.isBusy() || status.phase === "preparing" || status.phase === "running") return { kind: "busy" };
-    if (!status.available) return { kind: "unavailable" };
-    return { kind: await updater2.hasRemoteUpdate() ? "available" : "latest" };
-  } catch (error) {
-    console.warn("Telegram update check failed:", error instanceof Error ? error.message : error);
-    return { kind: "error" };
+    parsed = new URL(trimmed);
+  } catch {
+    throw new AppUpdateError(400, "INVALID_GITHUB_PROXY", "GitHub \u4EE3\u7406\u5730\u5740\u683C\u5F0F\u65E0\u6548\uFF0C\u8BF7\u8F93\u5165\u5B8C\u6574\u7684 http(s):// \u5730\u5740");
   }
-}
-var recheck = (locale) => [t(locale, "bot.update.recheck"), "upd_check"];
-function buildTelegramUpdateView(check, locale) {
-  const header = `${t(locale, "bot.update.title")}
-${t(locale, "bot.update.current", { version: APP_VERSION })}
-
-`;
-  switch (check.kind) {
-    case "available":
-      return {
-        text: header + t(locale, "bot.update.available"),
-        buttons: [[[t(locale, "bot.update.apply"), "upd_apply"]], [recheck(locale)]]
-      };
-    case "latest":
-      return { text: header + t(locale, "bot.update.latest"), buttons: [[recheck(locale)]] };
-    case "busy":
-      return { text: header + t(locale, "bot.update.busy"), buttons: [[recheck(locale)]] };
-    case "disabled":
-      return { text: header + t(locale, "bot.update.disabled"), buttons: [] };
-    case "unavailable":
-      return { text: header + t(locale, "bot.update.unavailable"), buttons: [[recheck(locale)]] };
-    default:
-      return { text: header + t(locale, "bot.update.error"), buttons: [[recheck(locale)]] };
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new AppUpdateError(400, "INVALID_GITHUB_PROXY", "GitHub \u4EE3\u7406\u5730\u5740\u4EC5\u652F\u6301 http \u6216 https \u534F\u8BAE");
   }
+  return trimmed.replace(/\/+$/, "");
 }
-function buildTelegramUpdateConfirmView(locale) {
+function applyGithubProxy(url, proxy) {
+  const normalized = proxy.trim().replace(/\/+$/, "");
+  if (!normalized) return url;
+  if (url.startsWith(`${normalized}/`)) return url;
+  return `${normalized}/${url}`;
+}
+function normalizeCheckIntervalHours(raw) {
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || !ALLOWED_CHECK_INTERVAL_HOURS.includes(parsed)) {
+    throw new AppUpdateError(400, "INVALID_INTERVAL", "\u68C0\u67E5\u95F4\u9694\u4EC5\u652F\u6301 1\u30016\u300112 \u6216 24 \u5C0F\u65F6");
+  }
+  return parsed;
+}
+function isCandidateNewer(currentVersion, currentRevision, candidateVersion, candidateRevision) {
+  const curVer = normalizeVersion(currentVersion);
+  const nextVer = normalizeVersion(candidateVersion);
+  if (curVer && nextVer) {
+    const cmp = compareVersions(nextVer, curVer);
+    if (cmp > 0) return true;
+    if (cmp < 0) return false;
+  }
+  const curRev = normalizeRevision(currentRevision);
+  const nextRev = normalizeRevision(candidateRevision);
+  if (curRev && nextRev && curRev !== nextRev) {
+    return true;
+  }
+  return false;
+}
+function normalizeRevision(raw) {
+  const trimmed = String(raw ?? "").trim().toLowerCase();
+  if (!trimmed || trimmed === "unknown" || trimmed === "dev" || trimmed === "worktree") return null;
+  const match = trimmed.match(/^[a-f0-9]{7,40}$/);
+  return match ? match[0].slice(0, 12) : null;
+}
+function parseSha256Text(raw) {
+  const match = raw.trim().match(/\b([a-fA-F0-9]{64})\b/);
+  return match ? match[1].toLowerCase() : null;
+}
+function defaultConfigStore() {
   return {
-    text: `${t(locale, "bot.update.confirmTitle")}
-
-${t(locale, "bot.update.confirm")}`,
-    buttons: [[[t(locale, "bot.update.confirmButton"), "upd_confirm"], [t(locale, "bot.update.cancel"), "upd_cancel"]]]
+    async load() {
+      const raw = await getSetting(APP_UPDATE_CONFIG_KEY, "");
+      if (!raw) return null;
+      try {
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === "object" ? parsed : null;
+      } catch {
+        return null;
+      }
+    },
+    async save(config) {
+      await setSetting(APP_UPDATE_CONFIG_KEY, JSON.stringify(config));
+    }
   };
 }
-async function startTelegramDockerUpdate(updater2, locale) {
-  const check = await checkTelegramDockerUpdate(updater2);
-  if (check.kind !== "available") return { started: false, view: buildTelegramUpdateView(check, locale) };
+async function defaultExtractBundle(archivePath, destinationDir) {
+  fs14.rmSync(destinationDir, { recursive: true, force: true });
+  fs14.mkdirSync(destinationDir, { recursive: true });
+  await execFileAsync("tar", ["-xzf", archivePath, "-C", destinationDir]);
+}
+function readJsonFile(filePath) {
   try {
-    await updater2.start();
-    return { started: true, view: { text: t(locale, "bot.update.started"), buttons: [] } };
-  } catch (error) {
-    const busy = error instanceof DockerError && error.status === 409;
-    return { started: false, view: buildTelegramUpdateView({ kind: busy ? "busy" : "error" }, locale) };
+    if (!fs14.existsSync(filePath)) return null;
+    return JSON.parse(fs14.readFileSync(filePath, "utf8"));
+  } catch {
+    return null;
   }
 }
-function buildTelegramUpdateResultText(phase, locale) {
-  if (phase === "success") return t(locale, "bot.update.result.success", { version: APP_VERSION });
-  if (phase === "unchanged") return t(locale, "bot.update.result.unchanged");
-  if (phase === "failed") return t(locale, "bot.update.result.failed");
-  return null;
+function createAppUpdater(options = {}) {
+  const repository = options.repository || process.env.UPDATE_CHECK_REPO || DEFAULT_UPDATE_REPOSITORY;
+  const updateDir = options.updateDir || process.env.TG_VAULT_UPDATE_DIR || "/data/updates";
+  const supported = options.supported ?? process.env.TG_VAULT_IN_APP_UPDATE === "true";
+  const currentVersion = normalizeVersion(options.currentVersion || process.env.TG_VAULT_APP_VERSION || APP_VERSION) || APP_VERSION;
+  const currentRevision = normalizeRevision(options.currentRevision ?? process.env.TG_VAULT_APP_REVISION ?? process.env.SOURCE_REVISION);
+  const imageRevision = normalizeRevision(options.imageRevision ?? process.env.TG_VAULT_IMAGE_REVISION ?? process.env.SOURCE_REVISION);
+  const request = options.fetch || globalThis.fetch;
+  const extractBundle = options.extractBundle || defaultExtractBundle;
+  const exitProcess = options.exitProcess || ((code) => process.exit(code));
+  const restartDelayMs = options.restartDelayMs ?? 400;
+  const configStore = options.configStore || defaultConfigStore();
+  const now = options.now || (() => /* @__PURE__ */ new Date());
+  const sleep = options.sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const defaultConfig = {
+    autoCheckEnabled: options.defaultAutoCheckEnabled ?? process.env.APP_AUTO_UPDATE === "true",
+    checkIntervalHours: 6,
+    githubProxy: (options.defaultGithubProxy ?? process.env.GITHUB_PROXY ?? "").trim().replace(/\/+$/, "")
+  };
+  const stagedDir = path21.join(updateDir, "staged");
+  const stagedExtractedDir = path21.join(stagedDir, "extracted");
+  const stagedManifestPath = path21.join(stagedDir, "manifest.json");
+  const applyFlagPath = path21.join(updateDir, "apply.flag");
+  let configLoaded = false;
+  let config = { ...defaultConfig };
+  let phase = "idle";
+  let candidate = null;
+  let staged = null;
+  let progress = 0;
+  let downloadedBytes = 0;
+  let totalBytes = null;
+  let lastCheckedAt = null;
+  let lastError = null;
+  let checkInFlight = null;
+  let downloadInFlight = null;
+  let timer = null;
+  function hydrateStagedFromDisk() {
+    const meta = readJsonFile(stagedManifestPath);
+    if (!meta || !meta.version || !meta.sha256) {
+      staged = null;
+      return;
+    }
+    const entryExists = fs14.existsSync(path21.join(stagedExtractedDir, "dist", "index.js"));
+    const publicExists = fs14.existsSync(path21.join(stagedExtractedDir, "public", "index.html"));
+    if (!entryExists || !publicExists) {
+      staged = null;
+      return;
+    }
+    if (!isCandidateNewer(currentVersion, currentRevision, meta.version, meta.revision)) {
+      staged = null;
+      return;
+    }
+    staged = meta;
+    if (phase === "idle") {
+      phase = "ready";
+      progress = 100;
+    }
+  }
+  async function ensureConfigLoaded() {
+    if (configLoaded) return config;
+    configLoaded = true;
+    const stored = await configStore.load().catch(() => null);
+    if (stored) {
+      const interval = ALLOWED_CHECK_INTERVAL_HOURS.includes(Number(stored.checkIntervalHours)) ? Number(stored.checkIntervalHours) : defaultConfig.checkIntervalHours;
+      let proxy = defaultConfig.githubProxy;
+      if (typeof stored.githubProxy === "string") {
+        try {
+          proxy = normalizeGithubProxy(stored.githubProxy);
+        } catch {
+        }
+      }
+      config = {
+        autoCheckEnabled: typeof stored.autoCheckEnabled === "boolean" ? stored.autoCheckEnabled : defaultConfig.autoCheckEnabled,
+        checkIntervalHours: interval,
+        githubProxy: proxy
+      };
+    }
+    hydrateStagedFromDisk();
+    return config;
+  }
+  function buildStatus2() {
+    const updateAvailable = Boolean(
+      candidate && isCandidateNewer(currentVersion, currentRevision, candidate.version, candidate.revision)
+    );
+    const hasValidStaged = Boolean(
+      staged && isCandidateNewer(currentVersion, currentRevision, staged.version, staged.revision)
+    );
+    const canInstall = supported && hasValidStaged && phase !== "downloading" && phase !== "restarting";
+    const canDownload = supported && updateAvailable && phase !== "downloading" && phase !== "restarting" && (!hasValidStaged || staged?.version !== candidate?.version || candidate?.revision && staged?.revision !== candidate.revision);
+    const canRetry = supported && phase === "failed";
+    return {
+      supported,
+      phase: hasValidStaged && phase === "idle" ? "ready" : phase,
+      currentVersion,
+      currentRevision,
+      latestVersion: candidate?.version ?? staged?.version ?? null,
+      latestRevision: candidate?.revision ?? staged?.revision ?? null,
+      releaseTag: candidate?.tag ?? null,
+      releaseName: candidate?.name ?? null,
+      releaseUrl: candidate?.url ?? null,
+      releaseNotes: candidate?.notes ?? null,
+      publishedAt: candidate?.publishedAt ?? null,
+      updateAvailable: updateAvailable || hasValidStaged,
+      progress: phase === "ready" || hasValidStaged && phase === "idle" ? 100 : progress,
+      downloadedBytes,
+      totalBytes,
+      stagedVersion: hasValidStaged ? staged.version : null,
+      stagedRevision: hasValidStaged ? staged.revision : null,
+      verifiedSha256: hasValidStaged ? staged.sha256 : null,
+      canDownload: Boolean(canDownload),
+      canInstall,
+      canRetry,
+      lastCheckedAt,
+      lastError,
+      config: { ...config }
+    };
+  }
+  async function fetchWithRetry(url, init, timeoutMs2) {
+    let lastErr;
+    for (let attempt = 1; attempt <= MAX_RETRIES; attempt += 1) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), timeoutMs2);
+      try {
+        const res = await request(url, { ...init, signal: controller.signal });
+        if (res.status >= 500 || res.status === 429) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        return res;
+      } catch (error) {
+        lastErr = error;
+        if (attempt < MAX_RETRIES) {
+          await sleep(attempt * 1e3);
+        }
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+    throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
+  }
+  async function fetchLatestReleaseCandidate() {
+    const headers = {
+      Accept: "application/vnd.github+json",
+      "User-Agent": `tg-vault/${currentVersion}`
+    };
+    const apiUrl = `https://api.github.com/repos/${repository}/releases?per_page=10`;
+    const response = await fetchWithRetry(apiUrl, { headers }, REQUEST_TIMEOUT_MS2);
+    if (!response.ok) {
+      throw new Error(`\u68C0\u67E5\u66F4\u65B0\u5931\u8D25\uFF08GitHub API HTTP ${response.status}\uFF09`);
+    }
+    const releases = await response.json();
+    if (!Array.isArray(releases)) return null;
+    let best = null;
+    for (const rel of releases) {
+      if (!rel || rel.draft === true) continue;
+      const assets = Array.isArray(rel.assets) ? rel.assets : [];
+      const bundleAsset = assets.find((a) => a?.name === BUNDLE_ASSET_NAME && typeof a?.browser_download_url === "string");
+      const checksumAsset = assets.find((a) => a?.name === CHECKSUM_ASSET_NAME && typeof a?.browser_download_url === "string");
+      if (!bundleAsset || !checksumAsset) continue;
+      const manifestAsset = assets.find((a) => a?.name === MANIFEST_ASSET_NAME && typeof a?.browser_download_url === "string");
+      let manifestVersion = null;
+      let manifestRevision = null;
+      if (manifestAsset?.browser_download_url) {
+        try {
+          const manifestRes = await fetchWithRetry(
+            applyGithubProxy(manifestAsset.browser_download_url, config.githubProxy),
+            { headers: { "User-Agent": `tg-vault/${currentVersion}` } },
+            REQUEST_TIMEOUT_MS2
+          );
+          if (manifestRes.ok) {
+            const manifestJson = await manifestRes.json();
+            manifestVersion = normalizeVersion(manifestJson?.version);
+            manifestRevision = normalizeRevision(manifestJson?.revision);
+          }
+        } catch {
+        }
+      }
+      const tagVersion = normalizeVersion(rel.tag_name) || normalizeVersion(String(rel.name || "").match(/v?\d+\.\d+\.\d+/)?.[0]) || manifestVersion;
+      if (!tagVersion) continue;
+      const revisionFromName = normalizeRevision(String(rel.name || "").match(/\(([a-f0-9]{7,40})\)/i)?.[1]);
+      const resolvedRevision = manifestRevision || revisionFromName || normalizeRevision(rel.target_commitish);
+      const item = {
+        version: tagVersion,
+        revision: resolvedRevision,
+        tag: String(rel.tag_name || ""),
+        name: String(rel.name || `TG Vault v${tagVersion}`).trim().slice(0, 160),
+        url: String(rel.html_url || `https://github.com/${repository}/releases`),
+        notes: typeof rel.body === "string" && rel.body.trim() ? rel.body.trim().slice(0, 800) : null,
+        publishedAt: typeof rel.published_at === "string" ? rel.published_at : null,
+        bundleUrl: bundleAsset.browser_download_url,
+        checksumUrl: checksumAsset.browser_download_url,
+        manifestUrl: manifestAsset?.browser_download_url ?? null,
+        bundleSize: Number.isFinite(Number(bundleAsset.size)) ? Number(bundleAsset.size) : null
+      };
+      if (!best) {
+        best = item;
+      } else {
+        const cmp = compareVersions(item.version, best.version);
+        if (cmp > 0) {
+          best = item;
+        } else if (cmp === 0 && (item.publishedAt || "") > (best.publishedAt || "")) {
+          best = item;
+        }
+      }
+    }
+    return best;
+  }
+  async function checkNow() {
+    await ensureConfigLoaded();
+    if (phase === "downloading" || phase === "restarting") {
+      return buildStatus2();
+    }
+    if (checkInFlight) return checkInFlight;
+    const prevPhase = phase;
+    phase = "checking";
+    lastError = null;
+    checkInFlight = (async () => {
+      try {
+        const found = await fetchLatestReleaseCandidate();
+        lastCheckedAt = now().toISOString();
+        if (found) {
+          candidate = found;
+        }
+        hydrateStagedFromDisk();
+        const hasNewer = Boolean(found && isCandidateNewer(currentVersion, currentRevision, found.version, found.revision));
+        if (staged && (!hasNewer || staged.version === found?.version && (!found?.revision || staged.revision === found.revision))) {
+          phase = "ready";
+        } else if (hasNewer) {
+          phase = "available";
+        } else {
+          phase = staged ? "ready" : "idle";
+        }
+      } catch (error) {
+        lastError = `\u68C0\u67E5\u9636\u6BB5\u5931\u8D25\uFF1A${error instanceof Error ? error.message : String(error)}`;
+        phase = staged ? "ready" : prevPhase === "available" ? "available" : "failed";
+      } finally {
+        checkInFlight = null;
+      }
+      return buildStatus2();
+    })();
+    return checkInFlight;
+  }
+  async function downloadUpdate() {
+    await ensureConfigLoaded();
+    if (!supported) {
+      throw new AppUpdateError(403, "APP_UPDATE_UNSUPPORTED", "\u5F53\u524D\u8FD0\u884C\u73AF\u5883\u672A\u542F\u7528\u5BB9\u5668\u5185\u81EA\u5347\u7EA7\uFF08\u8BF7\u4F7F\u7528\u5355\u5BB9\u5668 NAS \u955C\u50CF\u8FD0\u884C\uFF09");
+    }
+    if (phase === "restarting") {
+      throw new AppUpdateError(409, "APP_UPDATE_RESTARTING", "\u670D\u52A1\u6B63\u5728\u91CD\u542F\u5E94\u7528\u66F4\u65B0");
+    }
+    if (downloadInFlight) return downloadInFlight;
+    if (!candidate) {
+      await checkNow();
+    }
+    if (!candidate || !isCandidateNewer(currentVersion, currentRevision, candidate.version, candidate.revision)) {
+      throw new AppUpdateError(409, "NO_UPDATE_AVAILABLE", "\u5F53\u524D\u5DF2\u662F\u6700\u65B0\u7248\u672C\uFF0C\u65E0\u9700\u4E0B\u8F7D");
+    }
+    const target = { ...candidate };
+    phase = "downloading";
+    progress = 0;
+    downloadedBytes = 0;
+    totalBytes = target.bundleSize;
+    lastError = null;
+    downloadInFlight = (async () => {
+      const stagingDir = path21.join(updateDir, "staging");
+      const tmpArchive = path21.join(stagingDir, "bundle.tar.gz.tmp");
+      const tmpExtract = path21.join(stagingDir, "extracted");
+      try {
+        fs14.mkdirSync(stagingDir, { recursive: true });
+        fs14.mkdirSync(stagedDir, { recursive: true });
+        const checksumRes = await fetchWithRetry(
+          applyGithubProxy(target.checksumUrl, config.githubProxy),
+          { headers: { "User-Agent": `tg-vault/${currentVersion}` } },
+          REQUEST_TIMEOUT_MS2
+        );
+        if (!checksumRes.ok) {
+          throw new Error(`\u4E0B\u8F7D\u6821\u9A8C\u6587\u4EF6\u5931\u8D25\uFF08HTTP ${checksumRes.status}\uFF09`);
+        }
+        const expectedSha256 = parseSha256Text(await checksumRes.text());
+        if (!expectedSha256) {
+          throw new Error("\u6821\u9A8C\u6587\u4EF6\u683C\u5F0F\u65E0\u6548\uFF08\u7F3A\u5C11 SHA-256 \u6458\u8981\uFF09");
+        }
+        let actualSha256 = "";
+        for (let attempt = 1; attempt <= MAX_RETRIES; attempt += 1) {
+          fs14.rmSync(tmpArchive, { force: true });
+          downloadedBytes = 0;
+          progress = 0;
+          try {
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), DOWNLOAD_TIMEOUT_MS);
+            try {
+              const bundleRes = await request(
+                applyGithubProxy(target.bundleUrl, config.githubProxy),
+                { headers: { "User-Agent": `tg-vault/${currentVersion}` }, signal: controller.signal }
+              );
+              if (!bundleRes.ok || !bundleRes.body) {
+                throw new Error(`\u4E0B\u8F7D\u66F4\u65B0\u5305\u5931\u8D25\uFF08HTTP ${bundleRes.status}\uFF09`);
+              }
+              const contentLength = Number(bundleRes.headers.get("content-length"));
+              if (Number.isFinite(contentLength) && contentLength > 0) {
+                totalBytes = contentLength;
+              }
+              const hash2 = crypto20.createHash("sha256");
+              const out = fs14.createWriteStream(tmpArchive);
+              const reader = bundleRes.body.getReader();
+              await new Promise((resolve, reject) => {
+                out.on("error", reject);
+                (async () => {
+                  try {
+                    while (true) {
+                      const { done, value } = await reader.read();
+                      if (done) break;
+                      if (!value) continue;
+                      hash2.update(value);
+                      downloadedBytes += value.byteLength;
+                      if (totalBytes && totalBytes > 0) {
+                        progress = Math.min(95, Math.floor(downloadedBytes / totalBytes * 95));
+                      }
+                      if (!out.write(value)) {
+                        await new Promise((r) => out.once("drain", r));
+                      }
+                    }
+                    out.end(() => resolve());
+                  } catch (err) {
+                    out.destroy();
+                    reject(err);
+                  }
+                })();
+              });
+              actualSha256 = hash2.digest("hex").toLowerCase();
+              break;
+            } finally {
+              clearTimeout(timeout);
+            }
+          } catch (error) {
+            if (attempt >= MAX_RETRIES) throw error;
+            await sleep(attempt * 1e3);
+          }
+        }
+        if (actualSha256 !== expectedSha256) {
+          throw new Error(`SHA-256 \u6821\u9A8C\u4E0D\u901A\u8FC7\uFF08\u671F\u671B ${expectedSha256.slice(0, 12)}\uFF0C\u5B9E\u9645 ${actualSha256.slice(0, 12)}\uFF09`);
+        }
+        await extractBundle(tmpArchive, tmpExtract);
+        const hasBackend = fs14.existsSync(path21.join(tmpExtract, "dist", "index.js"));
+        const hasFrontend = fs14.existsSync(path21.join(tmpExtract, "public", "index.html"));
+        if (!hasBackend || !hasFrontend) {
+          throw new Error("\u66F4\u65B0\u5305\u7ED3\u6784\u4E0D\u5B8C\u6574\uFF08\u7F3A\u5C11 dist/index.js \u6216 public/index.html\uFF09");
+        }
+        fs14.rmSync(stagedExtractedDir, { recursive: true, force: true });
+        fs14.renameSync(tmpExtract, stagedExtractedDir);
+        const metadata = {
+          version: target.version,
+          revision: target.revision,
+          sha256: actualSha256,
+          stagedAt: now().toISOString()
+        };
+        fs14.writeFileSync(stagedManifestPath, JSON.stringify(metadata, null, 2), "utf8");
+        fs14.rmSync(tmpArchive, { force: true });
+        staged = metadata;
+        progress = 100;
+        phase = "ready";
+        lastError = null;
+      } catch (error) {
+        fs14.rmSync(tmpArchive, { force: true });
+        fs14.rmSync(tmpExtract, { recursive: true, force: true });
+        lastError = `\u4E0B\u8F7D\u9636\u6BB5\u5931\u8D25\uFF1A${error instanceof Error ? error.message : String(error)}`;
+        phase = "failed";
+      } finally {
+        downloadInFlight = null;
+      }
+      return buildStatus2();
+    })();
+    return downloadInFlight;
+  }
+  async function restartAndApply() {
+    await ensureConfigLoaded();
+    hydrateStagedFromDisk();
+    if (!supported) {
+      throw new AppUpdateError(403, "APP_UPDATE_UNSUPPORTED", "\u5F53\u524D\u8FD0\u884C\u73AF\u5883\u672A\u542F\u7528\u5BB9\u5668\u5185\u81EA\u5347\u7EA7");
+    }
+    if (phase === "downloading") {
+      throw new AppUpdateError(409, "APP_UPDATE_BUSY", "\u66F4\u65B0\u5305\u6B63\u5728\u4E0B\u8F7D\u4E2D\uFF0C\u8BF7\u7B49\u5F85\u6821\u9A8C\u5B8C\u6210\u540E\u518D\u91CD\u542F");
+    }
+    if (!staged || !isCandidateNewer(currentVersion, currentRevision, staged.version, staged.revision)) {
+      throw new AppUpdateError(409, "NO_STAGED_UPDATE", "\u5C1A\u672A\u4E0B\u8F7D\u5E76\u901A\u8FC7\u6821\u9A8C\u7684\u66F4\u65B0\u5305\uFF0C\u8BF7\u5148\u4E0B\u8F7D\u66F4\u65B0");
+    }
+    fs14.mkdirSync(updateDir, { recursive: true });
+    fs14.writeFileSync(applyFlagPath, JSON.stringify({
+      version: staged.version,
+      revision: staged.revision,
+      sha256: staged.sha256,
+      imageRevision,
+      requestedAt: now().toISOString()
+    }, null, 2), "utf8");
+    phase = "restarting";
+    lastError = null;
+    const exitTimer = setTimeout(() => {
+      exitProcess(APP_UPDATE_RESTART_EXIT_CODE);
+    }, restartDelayMs);
+    exitTimer.unref?.();
+    return buildStatus2();
+  }
+  function applySchedule() {
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+    if (!config.autoCheckEnabled) return;
+    const intervalMs = config.checkIntervalHours * 60 * 60 * 1e3;
+    timer = setInterval(() => {
+      void checkNow().catch(() => void 0);
+    }, intervalMs);
+    timer.unref?.();
+  }
+  async function updateConfig(patch) {
+    await ensureConfigLoaded();
+    const next = {
+      autoCheckEnabled: patch.autoCheckEnabled !== void 0 ? Boolean(patch.autoCheckEnabled) : config.autoCheckEnabled,
+      checkIntervalHours: patch.checkIntervalHours !== void 0 ? normalizeCheckIntervalHours(patch.checkIntervalHours) : config.checkIntervalHours,
+      githubProxy: patch.githubProxy !== void 0 ? normalizeGithubProxy(patch.githubProxy) : config.githubProxy
+    };
+    await configStore.save(next);
+    config = next;
+    applySchedule();
+    return buildStatus2();
+  }
+  async function getStatus() {
+    await ensureConfigLoaded();
+    hydrateStagedFromDisk();
+    return buildStatus2();
+  }
+  async function startScheduler() {
+    await ensureConfigLoaded();
+    applySchedule();
+  }
+  function stopScheduler() {
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+  }
+  return {
+    getStatus,
+    checkNow,
+    downloadUpdate,
+    restartAndApply,
+    updateConfig,
+    startScheduler,
+    stopScheduler
+  };
+}
+var runtimeAppUpdater;
+function getAppUpdater() {
+  runtimeAppUpdater ??= createAppUpdater();
+  return runtimeAppUpdater;
 }
 
 // src/services/telegramBot.ts
@@ -21378,7 +21512,7 @@ function telegramBotPostStartupDelayMs() {
   if (Number.isFinite(configured2) && configured2 >= TELEGRAM_BOT_USER_ISOLATION_MIN_MS) {
     return Math.min(10 * 6e4, configured2);
   }
-  return crypto20.randomInt(TELEGRAM_BOT_USER_ISOLATION_MIN_MS, TELEGRAM_BOT_USER_ISOLATION_MAX_MS + 1);
+  return crypto21.randomInt(TELEGRAM_BOT_USER_ISOLATION_MIN_MS, TELEGRAM_BOT_USER_ISOLATION_MAX_MS + 1);
 }
 function scheduleTelegramBotPostStartup(restoreUserAccounts) {
   cancelTelegramBotPostStartup();
@@ -21526,52 +21660,62 @@ ${t(locale, "bot.link.renameHelp")}`, parseMode: false });
     message: definition ? t(locale, "bot.home.followPrompt", { description: t(locale, `menu.${definition.command}`) }) : t(locale, "bot.home.unavailable")
   });
 }
-function updateViewKeyboard(view) {
-  if (!view.buttons.length) return void 0;
-  return new Api18.ReplyInlineMarkup({ rows: view.buttons.map((row) => new Api18.KeyboardButtonRow({
-    buttons: row.map(([text, data]) => new Api18.KeyboardButtonCallback({ text, data: Buffer.from(data) }))
-  })) });
+function buildAppUpdateBotView(status, locale) {
+  const isEn = locale === "en";
+  const rev = status.currentRevision ? ` (${status.currentRevision.slice(0, 7)})` : "";
+  const latestRev = status.latestRevision ? ` (${status.latestRevision.slice(0, 7)})` : "";
+  const lines = [
+    isEn ? "\u{1F504} **App Update**" : "\u{1F504} **\u5E94\u7528\u66F4\u65B0**",
+    isEn ? `Current: v${status.currentVersion}${rev}` : `\u5F53\u524D\u7248\u672C\uFF1Av${status.currentVersion}${rev}`
+  ];
+  const rows = [];
+  const btn = (text, data) => new Api18.KeyboardButtonCallback({ text, data: Buffer.from(data) });
+  if (status.phase === "restarting") {
+    lines.push(isEn ? "\u{1F680} Restarting to apply the verified update..." : "\u{1F680} \u6B63\u5728\u91CD\u542F\u5E76\u5E94\u7528\u5DF2\u6821\u9A8C\u7684\u66F4\u65B0\uFF0C\u8BF7\u7A0D\u5019...");
+  } else if (status.phase === "downloading") {
+    lines.push(isEn ? `\u2B07\uFE0F Downloading update package (${status.progress}%)...` : `\u2B07\uFE0F \u6B63\u5728\u4E0B\u8F7D\u5E76\u6821\u9A8C\u66F4\u65B0\u5305\uFF08${status.progress}%\uFF09...`);
+    rows.push(new Api18.KeyboardButtonRow({ buttons: [btn(isEn ? "\u{1F504} Refresh" : "\u{1F504} \u5237\u65B0\u8FDB\u5EA6", "upd_check")] }));
+  } else if (status.canInstall && status.stagedVersion) {
+    lines.push(isEn ? `\u2705 Ready to install: v${status.stagedVersion}${latestRev} (SHA-256 verified)` : `\u2705 \u66F4\u65B0\u5305\u5DF2\u4E0B\u8F7D\u5E76\u5B8C\u6210 SHA-256 \u6821\u9A8C\uFF1Av${status.stagedVersion}${latestRev}`);
+    rows.push(new Api18.KeyboardButtonRow({
+      buttons: [
+        btn(isEn ? "\u{1F501} Restart now" : "\u{1F501} \u7ACB\u5373\u91CD\u542F\u751F\u6548", "upd_restart"),
+        btn(isEn ? "\u{1F504} Check again" : "\u{1F504} \u91CD\u65B0\u68C0\u67E5", "upd_check")
+      ]
+    }));
+  } else if (status.updateAvailable && status.latestVersion) {
+    lines.push(isEn ? `\u{1F195} New release available: v${status.latestVersion}${latestRev}` : `\u{1F195} \u53D1\u73B0\u65B0\u7248\u672C\uFF1Av${status.latestVersion}${latestRev}`);
+    if (status.supported) {
+      rows.push(new Api18.KeyboardButtonRow({
+        buttons: [
+          btn(isEn ? "\u2B07\uFE0F Download update" : "\u2B07\uFE0F \u4E0B\u8F7D\u66F4\u65B0\u5305", "upd_download"),
+          btn(isEn ? "\u{1F504} Check again" : "\u{1F504} \u91CD\u65B0\u68C0\u67E5", "upd_check")
+        ]
+      }));
+    } else {
+      lines.push(isEn ? "\u26A0\uFE0F In-app self-update is only enabled inside the NAS container." : "\u26A0\uFE0F \u5F53\u524D\u73AF\u5883\u672A\u542F\u7528\u5BB9\u5668\u5185\u81EA\u5347\u7EA7\u3002");
+    }
+  } else if (status.phase === "failed") {
+    lines.push(isEn ? `\u274C Update failed: ${status.lastError || "unknown error"}` : `\u274C \u66F4\u65B0\u5931\u8D25\uFF1A${status.lastError || "\u672A\u77E5\u9519\u8BEF"}`);
+    rows.push(new Api18.KeyboardButtonRow({ buttons: [btn(isEn ? "\u{1F504} Retry check" : "\u{1F504} \u91CD\u65B0\u68C0\u67E5", "upd_check")] }));
+  } else {
+    lines.push(isEn ? "\u2705 Already up to date." : "\u2705 \u5F53\u524D\u5DF2\u662F\u6700\u65B0\u7248\u672C\u3002");
+    rows.push(new Api18.KeyboardButtonRow({ buttons: [btn(isEn ? "\u{1F504} Check again" : "\u{1F504} \u91CD\u65B0\u68C0\u67E5", "upd_check")] }));
+  }
+  return {
+    text: lines.join("\n"),
+    buttons: rows.length > 0 ? new Api18.ReplyInlineMarkup({ rows }) : void 0
+  };
 }
 async function handleUpdateCheck(message, locale) {
   const pending = await message.reply({ message: t(locale, "bot.update.checking") });
-  const view = buildTelegramUpdateView(await checkTelegramDockerUpdate(getDockerUpdater()), locale);
+  const status = await getAppUpdater().checkNow();
+  const view = buildAppUpdateBotView(status, locale);
   if (pending && client) {
-    await client.editMessage(pending.peerId, { message: pending.id, text: view.text, buttons: updateViewKeyboard(view) });
+    await client.editMessage(pending.peerId, { message: pending.id, text: view.text, buttons: view.buttons });
   } else {
-    await message.reply({ message: view.text, buttons: updateViewKeyboard(view) });
+    await message.reply({ message: view.text, buttons: view.buttons });
   }
-}
-var TELEGRAM_UPDATE_NOTIFY_SETTING = "telegram_docker_update_notify_user";
-var updateResultWatcher = null;
-function watchTelegramUpdateResult() {
-  if (updateResultWatcher) return;
-  const deadline = Date.now() + 20 * 6e4;
-  const poll = async () => {
-    updateResultWatcher = null;
-    const userId = Number(await getSetting(TELEGRAM_UPDATE_NOTIFY_SETTING, "0")) || 0;
-    if (!userId) return;
-    const status = await getDockerUpdater().status();
-    const locale = await getTelegramUserLocaleOrDefault(userId);
-    const text = status.phase === "preparing" || status.phase === "running" ? null : buildTelegramUpdateResultText(status.phase, locale);
-    if (!text) {
-      if (Date.now() < deadline) {
-        updateResultWatcher = setTimeout(() => void poll().catch(() => void 0), 15e3);
-        updateResultWatcher.unref?.();
-      } else {
-        await setSetting(TELEGRAM_UPDATE_NOTIFY_SETTING, "");
-      }
-      return;
-    }
-    if (!client || !client.connected) {
-      updateResultWatcher = setTimeout(() => void poll().catch(() => void 0), 15e3);
-      updateResultWatcher.unref?.();
-      return;
-    }
-    await setSetting(TELEGRAM_UPDATE_NOTIFY_SETTING, "");
-    await client.sendMessage(userId, { message: text });
-  };
-  updateResultWatcher = setTimeout(() => void poll().catch((error) => console.warn("\u{1F916} \u66F4\u65B0\u7ED3\u679C\u901A\u77E5\u5931\u8D25:", error)), 15e3);
-  updateResultWatcher.unref?.();
 }
 async function handleUpdateCallback(update, data) {
   const userId = update.userId.toJSNumber();
@@ -21579,27 +21723,37 @@ async function handleUpdateCallback(update, data) {
     await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
     return;
   }
-  const action = parseTelegramUpdateAction(data);
   const locale = await getTelegramUserLocaleOrDefault(userId);
-  await client.invoke(new Api18.messages.SetBotCallbackAnswer({
-    queryId: update.queryId,
-    ...action === "check" ? { message: t(locale, "bot.update.checking") } : {}
-  }));
-  if (!action) return;
-  const show = (view) => client.editMessage(update.peer, {
-    message: Number(update.msgId),
-    text: view.text,
-    buttons: updateViewKeyboard(view)
-  });
-  if (action === "check") return void await show(buildTelegramUpdateView(await checkTelegramDockerUpdate(getDockerUpdater()), locale));
-  if (action === "apply") return void await show(buildTelegramUpdateConfirmView(locale));
-  if (action === "cancel") return void await show({ text: t(locale, "bot.update.cancelled"), buttons: [] });
-  const result = await startTelegramDockerUpdate(getDockerUpdater(), locale);
-  await show(result.view);
-  if (result.started) {
-    await setSetting(TELEGRAM_UPDATE_NOTIFY_SETTING, String(userId));
-    watchTelegramUpdateResult();
+  const isEn = locale === "en";
+  const updater = getAppUpdater();
+  const show = (status) => {
+    const view = buildAppUpdateBotView(status, locale);
+    return client.editMessage(update.peer, { message: Number(update.msgId), text: view.text, buttons: view.buttons });
+  };
+  if (data === "upd_check") {
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "bot.update.checking") })).catch(() => void 0);
+    await show(await updater.checkNow());
+    return;
   }
+  if (data === "upd_download") {
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: isEn ? "Downloading update..." : "\u6B63\u5728\u4E0B\u8F7D\u66F4\u65B0\u5305..." })).catch(() => void 0);
+    try {
+      await show(await updater.downloadUpdate());
+    } catch {
+      await show(await updater.getStatus());
+    }
+    return;
+  }
+  if (data === "upd_restart") {
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: isEn ? "Restarting..." : "\u6B63\u5728\u91CD\u542F\u751F\u6548..." })).catch(() => void 0);
+    try {
+      await show(await updater.restartAndApply());
+    } catch {
+      await show(await updater.getStatus());
+    }
+    return;
+  }
+  await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId })).catch(() => void 0);
 }
 var client = null;
 var linkFolderChoices = new TelegramLinkFolderChoices();
@@ -22493,7 +22647,7 @@ function buildSubscriptionCancelConfirm(target, token, locale = DEFAULT_LOCALE) 
   };
 }
 async function sendSubscriptionCancelConfirmation(message, userId, target, page) {
-  const token = crypto20.randomBytes(12).toString("base64url");
+  const token = crypto21.randomBytes(12).toString("base64url");
   const locale = await getTelegramUserLocaleOrDefault(userId);
   const confirm = buildSubscriptionCancelConfirm(target, token, locale);
   const sent = await message.reply({ message: confirm.text, buttons: confirm.buttons });
@@ -22508,7 +22662,7 @@ async function sendSubscriptionCancelConfirmation(message, userId, target, page)
   });
 }
 async function editSubscriptionCancelConfirmation(update, userId, target, page) {
-  const token = crypto20.randomBytes(12).toString("base64url");
+  const token = crypto21.randomBytes(12).toString("base64url");
   pendingSubscriptionCancels.set(token, {
     userId,
     peerKey: telegramSubscriptionPeerKey(update.peer),
@@ -23069,7 +23223,7 @@ async function initTelegramBot(credentialsOverride) {
       floodSleepThreshold: 0
     });
     installTelegramPromptCopy(client);
-    const cooldownKey = `telegram_bot_cooldown_${crypto20.createHash("sha256").update(botToken).digest("hex").slice(0, 24)}`;
+    const cooldownKey = `telegram_bot_cooldown_${crypto21.createHash("sha256").update(botToken).digest("hex").slice(0, 24)}`;
     let cooldownUntil = Number(await getSetting(cooldownKey, "0")) || 0;
     const requestGate = new TelegramRequestGate();
     requestGate.deferUntil(cooldownUntil);
@@ -23109,7 +23263,7 @@ async function initTelegramBot(credentialsOverride) {
         { locale: "zh-CN", langCode: "zh" },
         { locale: "en", langCode: "en" }
       ];
-      const commandMenuFingerprint = crypto20.createHash("sha256").update(JSON.stringify({
+      const commandMenuFingerprint = crypto21.createHash("sha256").update(JSON.stringify({
         tokenOwner: botToken.split(":", 1)[0],
         menus: menuLocales.map(({ locale, langCode }) => ({ langCode, commands: buildBotCommandMenu(locale) }))
       })).digest("hex");
@@ -23199,7 +23353,7 @@ async function initTelegramBot(credentialsOverride) {
             const qrDataUrl = await generateOTPAuthUrl();
             const base64Data = qrDataUrl.replace(/^data:image\/png;base64,/, "");
             const buffer = Buffer.from(base64Data, "base64");
-            tempPath = path22.join(process.cwd(), `temp_qr_${senderId}_${Date.now()}_${crypto20.randomBytes(8).toString("hex")}.png`);
+            tempPath = path22.join(process.cwd(), `temp_qr_${senderId}_${Date.now()}_${crypto21.randomBytes(8).toString("hex")}.png`);
             fs15.writeFileSync(tempPath, buffer, { mode: 384 });
             const qrMessage = await client.sendFile(chatId, {
               file: tempPath,
@@ -23242,7 +23396,7 @@ async function initTelegramBot(credentialsOverride) {
             telegramWizardStates.delete(senderId, messageChatKey(message, senderId));
             await message.reply({ message: "\u2705 \u5F53\u524D Telegram \u7528\u6237\u7684 Bot \u8BA4\u8BC1\u5DF2\u64A4\u9500\u3002\u53D1\u9001 /start \u53EF\u91CD\u65B0\u8BA4\u8BC1\u3002" });
           } catch (error) {
-            const operationId = crypto20.randomUUID().slice(0, 8);
+            const operationId = crypto21.randomUUID().slice(0, 8);
             console.error(`\u{1F916} \u64A4\u9500 Telegram \u8BA4\u8BC1\u5931\u8D25 operationId=${operationId}:`, error);
             await message.reply({ message: `\u274C \u9000\u51FA\u5931\u8D25\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002
 \u64CD\u4F5C ID\uFF1A${operationId}` });
@@ -23842,7 +23996,6 @@ ${buildPathPreviewLine(appliedPath.folder)}
       displayName: [me?.firstName, me?.lastName].filter(Boolean).join(" ") || null
     });
     markTelegramBotReady();
-    watchTelegramUpdateResult();
     digestTimer = setInterval(() => {
       if (!client) return;
       void listTelegramNotificationDigestScopes().then((scopes) => Promise.all(scopes.map(
@@ -24298,7 +24451,7 @@ function generateSignature(fileId, typeOrExpires, expires) {
     throw new Error("Missing signed URL expiration timestamp");
   }
   const data = `${fileId}:${type}:${expiresTimestamp}`;
-  return crypto21.createHmac("sha256", SESSION_SECRET).update(data).digest("hex");
+  return crypto22.createHmac("sha256", SESSION_SECRET).update(data).digest("hex");
 }
 function getSignedUrl(fileId, type, expiresIn = 24 * 60 * 60) {
   const expires = Date.now() + expiresIn * 1e3;
@@ -24326,7 +24479,7 @@ function verifySignedUrl(req) {
   try {
     const received = Buffer.from(sign, "hex");
     const expected = Buffer.from(expectedSign, "hex");
-    if (received.length !== expected.length || !crypto21.timingSafeEqual(received, expected)) {
+    if (received.length !== expected.length || !crypto22.timingSafeEqual(received, expected)) {
       console.log("[SignedURL] Signature mismatch:", { id, type });
       return false;
     }
@@ -24384,9 +24537,9 @@ function createFileDeletionService(dependencies) {
 }
 
 // src/services/webDestructiveConfirmation.ts
-import crypto22 from "node:crypto";
+import crypto23 from "node:crypto";
 function hash(value) {
-  return crypto22.createHash("sha256").update(value).digest("hex");
+  return crypto23.createHash("sha256").update(value).digest("hex");
 }
 var WebDestructiveConfirmationStore = class {
   constructor(ttlMs = 5 * 60 * 1e3, now = () => Date.now()) {
@@ -24397,7 +24550,7 @@ var WebDestructiveConfirmationStore = class {
   now;
   values = /* @__PURE__ */ new Map();
   issue(input) {
-    const token = crypto22.randomBytes(24).toString("base64url");
+    const token = crypto23.randomBytes(24).toString("base64url");
     const expiresAt = this.now() + this.ttlMs;
     this.values.set(token, { action: input.action, objectId: input.objectId, context: input.context ?? null, authTokenHash: hash(input.authToken), expiresAt });
     return { confirmationToken: token, expiresAt };
@@ -25256,9 +25409,9 @@ function logOperationalEvent(event, requestId, data) {
 }
 
 // src/services/batchDeleteConfirmation.ts
-import crypto23 from "node:crypto";
+import crypto24 from "node:crypto";
 function hashAuthToken(token) {
-  return crypto23.createHash("sha256").update(token).digest("hex");
+  return crypto24.createHash("sha256").update(token).digest("hex");
 }
 function normalizeFileIds(fileIds) {
   return [...new Set(fileIds)].sort();
@@ -25271,7 +25424,7 @@ var BatchDeleteConfirmationStore = class {
   constructor(options = {}) {
     this.ttlMs = options.ttlMs ?? 5 * 60 * 1e3;
     this.now = options.now ?? (() => Date.now());
-    this.tokenFactory = options.tokenFactory ?? (() => crypto23.randomBytes(24).toString("base64url"));
+    this.tokenFactory = options.tokenFactory ?? (() => crypto24.randomBytes(24).toString("base64url"));
   }
   issue(input) {
     const confirmationToken = this.tokenFactory();
@@ -25619,9 +25772,9 @@ import fs18 from "fs";
 
 // src/middleware/apiKey.ts
 init_db();
-import { createHash as createHash3, randomBytes, timingSafeEqual } from "crypto";
+import { createHash as createHash2, randomBytes, timingSafeEqual } from "crypto";
 function hashApiKey(apiKey) {
-  return createHash3("sha256").update(apiKey).digest("hex");
+  return createHash2("sha256").update(apiKey).digest("hex");
 }
 function safeEqualHex(a, b) {
   try {
@@ -26047,18 +26200,18 @@ import { Router as Router5 } from "express";
 import checkDiskSpaceModule2 from "check-disk-space";
 init_settings();
 init_authSettings();
-import os4 from "os";
+import os3 from "os";
 import path26 from "path";
 import fs19 from "fs";
 import axios3 from "axios";
-import crypto25 from "crypto";
+import crypto26 from "crypto";
 import { rateLimit as rateLimit3 } from "express-rate-limit";
 init_networkSecurity();
 
 // src/services/oauthFlowStore.ts
 init_db();
 init_credentialCrypto();
-import crypto24 from "node:crypto";
+import crypto25 from "node:crypto";
 var OAuthFlowError = class extends Error {
   code = "OAUTH_FLOW_INVALID";
   constructor() {
@@ -26067,7 +26220,7 @@ var OAuthFlowError = class extends Error {
   }
 };
 function sha256(value) {
-  return crypto24.createHash("sha256").update(value).digest("hex");
+  return crypto25.createHash("sha256").update(value).digest("hex");
 }
 function parsePendingConfig(value) {
   const parsed = typeof value === "string" ? JSON.parse(value) : value;
@@ -26084,8 +26237,8 @@ var OAuthFlowStore = class {
     this.db = options.db ?? pool;
     this.ttlMs = options.ttlMs ?? 10 * 60 * 1e3;
     this.now = options.now ?? (() => Date.now());
-    this.stateFactory = options.stateFactory ?? (() => crypto24.randomBytes(32).toString("base64url"));
-    this.nonceFactory = options.nonceFactory ?? (() => crypto24.randomBytes(24).toString("base64url"));
+    this.stateFactory = options.stateFactory ?? (() => crypto25.randomBytes(32).toString("base64url"));
+    this.nonceFactory = options.nonceFactory ?? (() => crypto25.randomBytes(24).toString("base64url"));
   }
   async ensureSchema() {
     if (!this.schemaPromise) {
@@ -26441,7 +26594,7 @@ var telegramUserLoginStatusLimiter = rateLimit3({ windowMs: 60 * 1e3, max: 60, m
 function getTelegramUserLoginSessionKey(req) {
   const token = getAuthToken(req);
   if (!token) throw new Error("UNAUTHORIZED");
-  return crypto25.createHash("sha256").update(token).digest("base64url");
+  return crypto26.createHash("sha256").update(token).digest("base64url");
 }
 function sendTelegramUserLoginError(res, error) {
   const candidate = error;
@@ -26475,7 +26628,7 @@ function sendStorageEndpointValidationError(res, error) {
   res.status(400).json({ error: safeMessages.includes(message) ? message : "\u65E0\u6CD5\u89E3\u6790\u5B58\u50A8\u7AEF\u70B9\u5730\u5740" });
 }
 function sendOAuthSuccessPage(res, input) {
-  const nonce = crypto25.randomBytes(16).toString("base64");
+  const nonce = crypto26.randomBytes(16).toString("base64");
   res.setHeader("Content-Security-Policy", [
     "default-src 'self'",
     "style-src 'unsafe-inline'",
@@ -26488,7 +26641,7 @@ function sendOAuthSuccessPage(res, input) {
   res.type("html").send(renderOAuthSuccessPage({ ...input, scriptNonce: nonce }));
 }
 function sendOAuthFailurePage(res, input) {
-  const nonce = crypto25.randomBytes(16).toString("base64");
+  const nonce = crypto26.randomBytes(16).toString("base64");
   res.setHeader("Content-Security-Policy", [
     "default-src 'self'",
     "style-src 'unsafe-inline'",
@@ -26519,7 +26672,7 @@ router5.get("/stats", requireAuth, async (_req, res) => {
     const provider = target.provider;
     const activeAccountId = target.accountId;
     const scope = buildStorageScopeForTarget({ providerName: provider.name, accountId: activeAccountId });
-    const diskPath = os4.platform() === "win32" ? "C:" : path26.resolve(UPLOAD_DIR5);
+    const diskPath = os3.platform() === "win32" ? "C:" : path26.resolve(UPLOAD_DIR5);
     const diskSpace = await checkDiskSpace2(diskPath);
     const result = await query(`
             SELECT COUNT(*) as file_count, COALESCE(SUM(size), 0) as total_size
@@ -27596,7 +27749,7 @@ var storage_default = router5;
 // src/routes/chunkedUpload.ts
 init_db();
 import { Router as Router6 } from "express";
-import crypto28 from "node:crypto";
+import crypto29 from "node:crypto";
 import fs21 from "node:fs";
 import fsPromises2 from "node:fs/promises";
 import path28 from "node:path";
@@ -27607,7 +27760,7 @@ init_storage();
 init_storageAccountLifecycle();
 
 // src/services/chunkUploadReconciliation.ts
-import crypto26 from "node:crypto";
+import crypto27 from "node:crypto";
 async function ownsChunkReconciliationLease(db, operationId, leaseToken) {
   const result = await db.query(
     `UPDATE chunk_upload_reconciliations
@@ -27706,7 +27859,7 @@ async function resolveClaimedChunkReconciliation(input) {
   return resolved ? "resolved" : "pending";
 }
 async function beginChunkCompletionReconciliation(db, input) {
-  const operationId = crypto26.randomUUID();
+  const operationId = crypto27.randomUUID();
   const result = await db.query(
     `INSERT INTO chunk_upload_reconciliations
          (operation_id, upload_id, completion_token, provider, account_id, object_state, index_state, reason, status, created_at, updated_at)
@@ -27796,7 +27949,7 @@ async function compensateChunkCompletionFailure(input) {
 }
 
 // src/services/chunkUploadSessions.ts
-import crypto27 from "node:crypto";
+import crypto28 from "node:crypto";
 import fs20 from "node:fs";
 import fsPromises from "node:fs/promises";
 import path27 from "node:path";
@@ -27809,7 +27962,7 @@ var ChunkUploadProtocolError = class extends Error {
 };
 async function writeChunkAtomically(input) {
   await fsPromises.mkdir(path27.dirname(input.finalPath), { recursive: true });
-  const committedPath = `${input.finalPath}.${crypto27.randomUUID()}.chunk`;
+  const committedPath = `${input.finalPath}.${crypto28.randomUUID()}.chunk`;
   const temporaryPath = `${committedPath}.part`;
   const lockPath = `${input.finalPath}.lock`;
   let lockHandle;
@@ -27819,7 +27972,7 @@ async function writeChunkAtomically(input) {
     if (error?.code === "EEXIST") throw new ChunkUploadProtocolError("ChunkWriteBusyError", "\u540C\u4E00\u5206\u5757\u6B63\u5728\u5199\u5165\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5");
     throw error;
   }
-  const hash2 = crypto27.createHash("sha256");
+  const hash2 = crypto28.createHash("sha256");
   let size = 0;
   const counter = new (await import("node:stream")).Transform({
     transform(chunk, _encoding, callback) {
@@ -27852,7 +28005,7 @@ async function verifyChunkIntegrity(chunk, expectedDirectory, maxChunkBytes) {
   if (stat.size !== chunk.size || stat.size < 1 || stat.size > maxChunkBytes) {
     throw new ChunkUploadProtocolError("ChunkSizeMismatchError", `\u5206\u5757 ${chunk.index} \u5927\u5C0F\u65E0\u6548`);
   }
-  const hash2 = crypto27.createHash("sha256");
+  const hash2 = crypto28.createHash("sha256");
   await pipeline2(fs20.createReadStream(chunkPath), new (await import("node:stream")).Writable({
     write(buffer, _encoding, callback) {
       hash2.update(buffer);
@@ -28358,7 +28511,7 @@ var chunkStore = new ChunkUploadSessionStore(chunkRepository, {
   getDiskFreeBytes: async () => (await checkDiskSpace3(path28.resolve(CHUNK_DIR))).free
 });
 var runChunkMaintenance = async () => {
-  const reconciliationLease = crypto28.randomUUID();
+  const reconciliationLease = crypto29.randomUUID();
   const pending = await claimChunkReconciliations(pool, reconciliationLease, 100);
   for (const row of pending) {
     const target = storageManager.getTarget(row.provider, row.accountId);
@@ -28392,7 +28545,7 @@ function ownerId(req) {
   return stableWebAdminPrincipalId();
 }
 function stableWebAdminPrincipalId() {
-  return crypto28.createHash("sha256").update("tg-vault:web-admin:v1").digest("hex");
+  return crypto29.createHash("sha256").update("tg-vault:web-admin:v1").digest("hex");
 }
 function decodeFilename2(filename) {
   try {
@@ -28461,7 +28614,7 @@ router6.post("/init", async (req, res) => {
     }
     const now = /* @__PURE__ */ new Date();
     const session = {
-      uploadId: crypto28.randomUUID(),
+      uploadId: crypto29.randomUUID(),
       ownerId: ownerId(req),
       filename: decodeFilename2(filename).slice(0, 255),
       mimeType: mimeType.slice(0, 100),
@@ -28549,7 +28702,7 @@ router6.post("/chunk", async (req, res) => {
   }
 });
 async function mergeChunks(uploadId, chunks, targetPath, expectedBytes) {
-  const temporary = `${targetPath}.${crypto28.randomUUID()}.part`;
+  const temporary = `${targetPath}.${crypto29.randomUUID()}.part`;
   await fsPromises2.mkdir(path28.dirname(targetPath), { recursive: true });
   const output = fs21.createWriteStream(temporary, { flags: "wx" });
   try {
@@ -28608,7 +28761,7 @@ router6.post("/complete", async (req, res) => {
     if (current3.status === "failed") {
       return res.status(409).json({ error: "\u4E0A\u6B21\u5B8C\u6210\u5931\u8D25\uFF0C\u8BF7\u5148\u91CD\u8BD5\u4E0A\u4F20\u4F1A\u8BDD", retryable: true, lastError: current3.lastError });
     }
-    token = crypto28.randomUUID();
+    token = crypto29.randomUUID();
     const claim = await chunkStore.claimCompletion(uploadId, owner, token, new Date(Date.now() + COMPLETION_LEASE_MS));
     if (!claim) return res.status(409).json({ error: "\u4E0A\u4F20\u672A\u5B8C\u6574\u3001\u5DF2\u7531\u5176\u4ED6\u8BF7\u6C42\u5904\u7406\u6216\u72B6\u6001\u4E0D\u53EF\u5B8C\u6210" });
     completionHeartbeat = setInterval(() => {
@@ -28879,7 +29032,7 @@ async function saveTaskCenterDismissals(items) {
 }
 
 // src/routes/tasks.ts
-import crypto29 from "node:crypto";
+import crypto30 from "node:crypto";
 var router7 = Router7();
 var CHUNK_DIR2 = process.env.CHUNK_DIR || "./data/chunks";
 async function collectUnifiedTasks(limit, accountId) {
@@ -29056,7 +29209,7 @@ router7.post("/dismissals/prepare", requireAuth, async (req, res) => {
     const selected3 = all.filter((task) => isTaskDismissible(task)).filter((task) => requestedKeys.size > 0 ? requestedKeys.has(`${task.sourceType}:${task.id}`) : (!source || task.sourceType === source) && (!status || task.status === status)).map((task) => ({ sourceType: task.sourceType, id: task.id, status: task.status, title: task.title, updatedAt: task.updatedAt }));
     if (selected3.length === 0) return res.status(409).json({ error: "\u5F53\u524D\u8303\u56F4\u6CA1\u6709\u53EF\u5220\u9664\u7684\u7EC8\u6001\u8BB0\u5F55" });
     const context = JSON.stringify(selected3);
-    const snapshotId = crypto29.createHash("sha256").update(context).digest("hex");
+    const snapshotId = crypto30.createHash("sha256").update(context).digest("hex");
     const bySource = Object.fromEntries([...new Set(selected3.map((item) => item.sourceType))].map((key) => [key, selected3.filter((item) => item.sourceType === key).length]));
     const byStatus = Object.fromEntries([...new Set(selected3.map((item) => item.status))].map((key) => [key, selected3.filter((item) => item.status === key).length]));
     res.json({
@@ -29634,11 +29787,10 @@ import { Router as Router10 } from "express";
 import { rateLimit as rateLimit5 } from "express-rate-limit";
 function createSystemRouter(checker) {
   const router10 = Router10();
-  const updater2 = getDockerUpdater();
-  const autoUpdater2 = getDockerAutoUpdater();
+  const appUpdater = getAppUpdater();
   const manualCheckLimiter = rateLimit5({
     windowMs: 6e4,
-    max: 3,
+    max: 6,
     message: { error: "\u7248\u672C\u68C0\u67E5\u8BF7\u6C42\u8FC7\u4E8E\u9891\u7E41\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5" },
     standardHeaders: true,
     legacyHeaders: false
@@ -29662,38 +29814,68 @@ function createSystemRouter(checker) {
       res.status(500).json({ error: "\u68C0\u67E5\u7248\u672C\u5931\u8D25" });
     }
   });
-  router10.get("/docker-update", requireAuth, async (_req, res) => {
+  router10.get("/app-update", requireAuth, async (_req, res) => {
     noStore2(res);
-    res.json(await updater2.status());
+    try {
+      res.json(await appUpdater.getStatus());
+    } catch (error) {
+      console.error("\u8BFB\u53D6\u5E94\u7528\u66F4\u65B0\u72B6\u6001\u5931\u8D25:", error);
+      res.status(500).json({ error: "\u8BFB\u53D6\u5E94\u7528\u66F4\u65B0\u72B6\u6001\u5931\u8D25" });
+    }
   });
-  router10.post("/docker-update", requireAuth, manualCheckLimiter, async (req, res) => {
+  router10.post("/app-update/check", requireAuth, manualCheckLimiter, async (_req, res) => {
+    noStore2(res);
+    try {
+      res.json(await appUpdater.checkNow());
+    } catch (error) {
+      console.error("\u68C0\u67E5\u5E94\u7528\u66F4\u65B0\u5931\u8D25:", error);
+      res.status(500).json({ error: "\u68C0\u67E5\u5E94\u7528\u66F4\u65B0\u5931\u8D25" });
+    }
+  });
+  router10.post("/app-update/download", requireAuth, manualCheckLimiter, async (_req, res) => {
+    noStore2(res);
+    try {
+      res.status(202).json(await appUpdater.downloadUpdate());
+    } catch (error) {
+      const status = error instanceof AppUpdateError ? error.status : 500;
+      res.status(status).json({
+        code: error instanceof AppUpdateError ? error.code : "APP_UPDATE_DOWNLOAD_FAILED",
+        error: error instanceof Error ? error.message : "\u4E0B\u8F7D\u66F4\u65B0\u5305\u5931\u8D25"
+      });
+    }
+  });
+  router10.post("/app-update/restart", requireAuth, manualCheckLimiter, async (req, res) => {
     noStore2(res);
     if (!req.is("application/json") || req.body?.confirm !== true) {
-      return res.status(400).json({ code: "DOCKER_UPDATE_CONFIRM_REQUIRED" });
+      return res.status(400).json({ code: "APP_UPDATE_CONFIRM_REQUIRED", error: "\u8BF7\u786E\u8BA4\u540E\u518D\u91CD\u542F\u5E94\u7528\u66F4\u65B0" });
     }
     try {
-      res.status(202).json(await updater2.start());
+      res.status(202).json(await appUpdater.restartAndApply());
     } catch (error) {
-      const status = error instanceof DockerError && [403, 409].includes(error.status) ? error.status : 503;
-      res.status(status).json({ code: "DOCKER_UPDATE_UNAVAILABLE" });
-    }
-  });
-  router10.get("/docker-update/auto", requireAuth, async (_req, res) => {
-    noStore2(res);
-    try {
-      res.json(await autoUpdater2.state());
-    } catch (error) {
-      console.error("\u8BFB\u53D6\u81EA\u52A8\u66F4\u65B0\u8BBE\u7F6E\u5931\u8D25:", error);
-      res.status(500).json({ code: "DOCKER_AUTO_UPDATE_UNAVAILABLE" });
+      const status = error instanceof AppUpdateError ? error.status : 500;
+      res.status(status).json({
+        code: error instanceof AppUpdateError ? error.code : "APP_UPDATE_RESTART_FAILED",
+        error: error instanceof Error ? error.message : "\u89E6\u53D1\u91CD\u542F\u5931\u8D25"
+      });
     }
   });
-  router10.put("/docker-update/auto", requireAuth, async (req, res) => {
+  router10.put("/app-update/config", requireAuth, async (req, res) => {
     noStore2(res);
-    if (!req.is("application/json")) return res.status(400).json({ code: "DOCKER_AUTO_UPDATE_INVALID" });
+    if (!req.is("application/json")) {
+      return res.status(400).json({ code: "APP_UPDATE_CONFIG_INVALID", error: "\u65E0\u6548\u7684\u914D\u7F6E\u8BF7\u6C42" });
+    }
     try {
-      res.json(await autoUpdater2.configure({ enabled: req.body?.enabled, intervalMinutes: req.body?.intervalMinutes }));
+      res.json(await appUpdater.updateConfig({
+        autoCheckEnabled: req.body?.autoCheckEnabled,
+        checkIntervalHours: req.body?.checkIntervalHours,
+        githubProxy: req.body?.githubProxy
+      }));
     } catch (error) {
-      res.status(400).json({ code: "DOCKER_AUTO_UPDATE_INVALID", error: error instanceof Error ? error.message : String(error) });
+      const status = error instanceof AppUpdateError ? error.status : 400;
+      res.status(status).json({
+        code: error instanceof AppUpdateError ? error.code : "APP_UPDATE_CONFIG_INVALID",
+        error: error instanceof Error ? error.message : String(error)
+      });
     }
   });
   return router10;
@@ -29703,7 +29885,7 @@ function createSystemRouter(checker) {
 init_authSettings();
 init_db();
 import helmet from "helmet";
-import crypto30 from "node:crypto";
+import crypto31 from "node:crypto";
 
 // src/utils/runtimeConfig.ts
 var NUMBER_SPECS = [
@@ -29938,7 +30120,7 @@ app.use(cors({
 app.use(express2.json({ limit: process.env.JSON_BODY_LIMIT || "2mb" }));
 app.use((req, res, next) => {
   const provided = normalizeRequestId(req.headers["x-request-id"]);
-  const requestId = provided || crypto30.randomUUID();
+  const requestId = provided || crypto31.randomUUID();
   res.locals.requestId = requestId;
   res.setHeader("X-Request-Id", requestId);
   next();
@@ -30092,6 +30274,9 @@ async function initializeApplication() {
     }, intervalMs);
     updateCheckTimer.unref?.();
   }
+  void getAppUpdater().startScheduler().catch((error) => {
+    console.warn("\u542F\u52A8\u5E94\u7528\u5185\u81EA\u52A8\u66F4\u65B0\u8C03\u5EA6\u5668\u5931\u8D25:", error);
+  });
 }
 async function startApplication() {
   await initializeApplication();

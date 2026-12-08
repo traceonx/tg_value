@@ -3,57 +3,91 @@ import { apiRequest } from '../httpClient';
 import { tr } from '../../i18n/runtime';
 import { getApiHeaders } from './clientHeaders';
 
-export interface DockerUpdateStatus {
-    enabled: boolean;
-    available: boolean;
-    phase: 'idle' | 'preparing' | 'running' | 'success' | 'unchanged' | 'failed';
-    startedAt?: string;
+export interface AppUpdateConfig {
+    autoCheckEnabled: boolean;
+    checkIntervalHours: number;
+    githubProxy: string;
 }
 
-export interface DockerAutoUpdateState {
-    enabled: boolean;
-    intervalMinutes: number;
-    available: boolean;
-    intervals: number[];
-    lastCheckedAt?: string;
-    lastResult?: 'latest' | 'started' | 'busy' | 'backoff' | 'unavailable' | 'error';
-    nextCheckAt?: string;
+export interface AppUpdateStatus {
+    supported: boolean;
+    phase: 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'restarting' | 'failed';
+    currentVersion: string;
+    currentRevision: string | null;
+    latestVersion: string | null;
+    latestRevision: string | null;
+    releaseTag: string | null;
+    releaseName: string | null;
+    releaseUrl: string | null;
+    releaseNotes: string | null;
+    publishedAt: string | null;
+    updateAvailable: boolean;
+    progress: number;
+    downloadedBytes: number;
+    totalBytes: number | null;
+    stagedVersion: string | null;
+    stagedRevision: string | null;
+    verifiedSha256: string | null;
+    canDownload: boolean;
+    canInstall: boolean;
+    canRetry: boolean;
+    lastCheckedAt: string | null;
+    lastError: string | null;
+    config: AppUpdateConfig;
 }
 
 export class SystemClient {
-    async getDockerAutoUpdate(signal?: AbortSignal): Promise<DockerAutoUpdateState> {
-        const response = await apiRequest('/api/system/docker-update/auto', {
-            cache: 'no-store', headers: getApiHeaders(), signal,
+    async getAppUpdate(signal?: AbortSignal): Promise<AppUpdateStatus> {
+        const response = await apiRequest('/api/system/app-update', {
+            cache: 'no-store',
+            headers: getApiHeaders(),
+            signal,
         });
         return response.json();
     }
 
-    async setDockerAutoUpdate(config: { enabled: boolean; intervalMinutes: number }): Promise<DockerAutoUpdateState> {
-        const response = await apiRequest('/api/system/docker-update/auto', {
-            method: 'PUT', cache: 'no-store',
-            headers: getApiHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify(config),
-            fallback: tr('updates.docker.auto.saveFailed'),
+    async checkAppUpdate(): Promise<AppUpdateStatus> {
+        const response = await apiRequest('/api/system/app-update/check', {
+            method: 'POST',
+            cache: 'no-store',
+            headers: getApiHeaders(),
+            fallback: tr('updates.app.checkFailed'),
         });
         return response.json();
     }
 
-    async getDockerUpdate(signal?: AbortSignal): Promise<DockerUpdateStatus> {
-        const response = await apiRequest('/api/system/docker-update', {
-            cache: 'no-store', headers: getApiHeaders(), signal,
+    async downloadAppUpdate(): Promise<AppUpdateStatus> {
+        const response = await apiRequest('/api/system/app-update/download', {
+            method: 'POST',
+            cache: 'no-store',
+            headers: getApiHeaders(),
+            fallback: tr('updates.app.downloadFailed'),
         });
         return response.json();
     }
 
-    async startDockerUpdate(): Promise<DockerUpdateStatus> {
-        const response = await apiRequest('/api/system/docker-update', {
-            method: 'POST', cache: 'no-store',
+    async restartAppUpdate(): Promise<AppUpdateStatus> {
+        const response = await apiRequest('/api/system/app-update/restart', {
+            method: 'POST',
+            cache: 'no-store',
             headers: getApiHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify({ confirm: true }),
-            fallback: tr('updates.docker.requestFailed'),
+            fallback: tr('updates.app.restartFailed'),
         });
         return response.json();
     }
+
+    async setAppUpdateConfig(patch: Partial<AppUpdateConfig>): Promise<AppUpdateStatus> {
+        const response = await apiRequest('/api/system/app-update/config', {
+            method: 'PUT',
+            cache: 'no-store',
+            headers: getApiHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify(patch),
+            fallback: tr('updates.app.saveConfigFailed'),
+        });
+        return response.json();
+    }
+
     async getUpdateStatus(): Promise<UpdateStatus> {
         const response = await apiRequest('/api/system/update-status', {
             credentials: 'include',

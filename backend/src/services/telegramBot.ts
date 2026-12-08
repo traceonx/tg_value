@@ -77,11 +77,7 @@ import { getEffectiveTelegramBotConfig, setTelegramBotIdentity, type TelegramBot
 import { getSetting, setSetting } from '../utils/settings.js';
 import { withTelegramOperationDeadline } from './telegramOperationDeadline.js';
 import { installTelegramConnectionWatchdog } from './telegramConnectionWatchdog.js';
-import { getDockerUpdater } from './dockerUpdateRuntime.js';
-import {
-    buildTelegramUpdateConfirmView, buildTelegramUpdateResultText, buildTelegramUpdateView, checkTelegramDockerUpdate,
-    parseTelegramUpdateAction, startTelegramDockerUpdate, type TelegramUpdateView,
-} from './telegramDockerUpdate.js';
+import { getAppUpdater, type AppUpdateStatus } from './appUpdater.js';
 
 const TELEGRAM_BOT_COMMAND_MENU_FINGERPRINT_SETTING = 'telegram_bot_command_menu_fingerprint';
 const TELEGRAM_BOT_USER_ISOLATION_MIN_MS = 60_000;
@@ -251,56 +247,69 @@ async function handleBotHomeCallback(update: Api.UpdateBotCallbackQuery, data: s
     });
 }
 
-function updateViewKeyboard(view: TelegramUpdateView): Api.ReplyInlineMarkup | undefined {
-    if (!view.buttons.length) return undefined;
-    return new Api.ReplyInlineMarkup({ rows: view.buttons.map(row => new Api.KeyboardButtonRow({
-        buttons: row.map(([text, data]) => new Api.KeyboardButtonCallback({ text, data: Buffer.from(data) })),
-    })) });
+function buildAppUpdateBotView(status: AppUpdateStatus, locale: TelegramLocale): { text: string; buttons?: Api.ReplyInlineMarkup } {
+    const isEn = locale === 'en';
+    const rev = status.currentRevision ? ` (${status.currentRevision.slice(0, 7)})` : '';
+    const latestRev = status.latestRevision ? ` (${status.latestRevision.slice(0, 7)})` : '';
+    const lines = [
+        isEn ? '🔄 **App Update**' : '🔄 **应用更新**',
+        isEn ? `Current: v${status.currentVersion}${rev}` : `当前版本：v${status.currentVersion}${rev}`,
+    ];
+    const rows: Api.KeyboardButtonRow[] = [];
+    const btn = (text: string, data: string) => new Api.KeyboardButtonCallback({ text, data: Buffer.from(data) });
+
+    if (status.phase === 'restarting') {
+        lines.push(isEn ? '🚀 Restarting to apply the verified update...' : '🚀 正在重启并应用已校验的更新，请稍候...');
+    } else if (status.phase === 'downloading') {
+        lines.push(isEn ? `⬇️ Downloading update package (${status.progress}%)...` : `⬇️ 正在下载并校验更新包（${status.progress}%）...`);
+        rows.push(new Api.KeyboardButtonRow({ buttons: [btn(isEn ? '🔄 Refresh' : '🔄 刷新进度', 'upd_check')] }));
+    } else if (status.canInstall && status.stagedVersion) {
+        lines.push(isEn
+            ? `✅ Ready to install: v${status.stagedVersion}${latestRev} (SHA-256 verified)`
+            : `✅ 更新包已下载并完成 SHA-256 校验：v${status.stagedVersion}${latestRev}`);
+        rows.push(new Api.KeyboardButtonRow({
+            buttons: [
+                btn(isEn ? '🔁 Restart now' : '🔁 立即重启生效', 'upd_restart'),
+                btn(isEn ? '🔄 Check again' : '🔄 重新检查', 'upd_check'),
+            ],
+        }));
+    } else if (status.updateAvailable && status.latestVersion) {
+        lines.push(isEn
+            ? `🆕 New release available: v${status.latestVersion}${latestRev}`
+            : `🆕 发现新版本：v${status.latestVersion}${latestRev}`);
+        if (status.supported) {
+            rows.push(new Api.KeyboardButtonRow({
+                buttons: [
+                    btn(isEn ? '⬇️ Download update' : '⬇️ 下载更新包', 'upd_download'),
+                    btn(isEn ? '🔄 Check again' : '🔄 重新检查', 'upd_check'),
+                ],
+            }));
+        } else {
+            lines.push(isEn ? '⚠️ In-app self-update is only enabled inside the NAS container.' : '⚠️ 当前环境未启用容器内自升级。');
+        }
+    } else if (status.phase === 'failed') {
+        lines.push(isEn ? `❌ Update failed: ${status.lastError || 'unknown error'}` : `❌ 更新失败：${status.lastError || '未知错误'}`);
+        rows.push(new Api.KeyboardButtonRow({ buttons: [btn(isEn ? '🔄 Retry check' : '🔄 重新检查', 'upd_check')] }));
+    } else {
+        lines.push(isEn ? '✅ Already up to date.' : '✅ 当前已是最新版本。');
+        rows.push(new Api.KeyboardButtonRow({ buttons: [btn(isEn ? '🔄 Check again' : '🔄 重新检查', 'upd_check')] }));
+    }
+
+    return {
+        text: lines.join('\n'),
+        buttons: rows.length > 0 ? new Api.ReplyInlineMarkup({ rows }) : undefined,
+    };
 }
 
 async function handleUpdateCheck(message: Api.Message, locale: TelegramLocale): Promise<void> {
     const pending = await message.reply({ message: t(locale, 'bot.update.checking') });
-    const view = buildTelegramUpdateView(await checkTelegramDockerUpdate(getDockerUpdater()), locale);
+    const status = await getAppUpdater().checkNow();
+    const view = buildAppUpdateBotView(status, locale);
     if (pending && client) {
-        await client.editMessage(pending.peerId, { message: pending.id, text: view.text, buttons: updateViewKeyboard(view) });
+        await client.editMessage(pending.peerId, { message: pending.id, text: view.text, buttons: view.buttons });
     } else {
-        await message.reply({ message: view.text, buttons: updateViewKeyboard(view) });
+        await message.reply({ message: view.text, buttons: view.buttons });
     }
-}
-
-const TELEGRAM_UPDATE_NOTIFY_SETTING = 'telegram_docker_update_notify_user';
-let updateResultWatcher: NodeJS.Timeout | null = null;
-
-/** Report the result of a Bot-started upgrade once it settles, including after the restart. */
-function watchTelegramUpdateResult(): void {
-    if (updateResultWatcher) return;
-    const deadline = Date.now() + 20 * 60_000;
-    const poll = async () => {
-        updateResultWatcher = null;
-        const userId = Number(await getSetting(TELEGRAM_UPDATE_NOTIFY_SETTING, '0')) || 0;
-        if (!userId) return;
-        const status = await getDockerUpdater().status();
-        const locale = await getTelegramUserLocaleOrDefault(userId);
-        const text = status.phase === 'preparing' || status.phase === 'running' ? null : buildTelegramUpdateResultText(status.phase, locale);
-        if (!text) {
-            if (Date.now() < deadline) {
-                updateResultWatcher = setTimeout(() => void poll().catch(() => undefined), 15_000);
-                updateResultWatcher.unref?.();
-            } else {
-                await setSetting(TELEGRAM_UPDATE_NOTIFY_SETTING, '');
-            }
-            return;
-        }
-        if (!client || !client.connected) {
-            updateResultWatcher = setTimeout(() => void poll().catch(() => undefined), 15_000);
-            updateResultWatcher.unref?.();
-            return;
-        }
-        await setSetting(TELEGRAM_UPDATE_NOTIFY_SETTING, '');
-        await client.sendMessage(userId, { message: text });
-    };
-    updateResultWatcher = setTimeout(() => void poll().catch(error => console.warn('🤖 更新结果通知失败:', error)), 15_000);
-    updateResultWatcher.unref?.();
 }
 
 async function handleUpdateCallback(update: Api.UpdateBotCallbackQuery, data: string): Promise<void> {
@@ -309,24 +318,38 @@ async function handleUpdateCallback(update: Api.UpdateBotCallbackQuery, data: st
         await client!.invoke(new Api.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
         return;
     }
-    const action = parseTelegramUpdateAction(data);
     const locale = await getTelegramUserLocaleOrDefault(userId);
-    await client!.invoke(new Api.messages.SetBotCallbackAnswer({
-        queryId: update.queryId, ...(action === 'check' ? { message: t(locale, 'bot.update.checking') } : {}),
-    }));
-    if (!action) return;
-    const show = (view: TelegramUpdateView) => client!.editMessage(update.peer, {
-        message: Number(update.msgId), text: view.text, buttons: updateViewKeyboard(view),
-    });
-    if (action === 'check') return void await show(buildTelegramUpdateView(await checkTelegramDockerUpdate(getDockerUpdater()), locale));
-    if (action === 'apply') return void await show(buildTelegramUpdateConfirmView(locale));
-    if (action === 'cancel') return void await show({ text: t(locale, 'bot.update.cancelled'), buttons: [] });
-    const result = await startTelegramDockerUpdate(getDockerUpdater(), locale);
-    await show(result.view);
-    if (result.started) {
-        await setSetting(TELEGRAM_UPDATE_NOTIFY_SETTING, String(userId));
-        watchTelegramUpdateResult();
+    const isEn = locale === 'en';
+    const updater = getAppUpdater();
+    const show = (status: AppUpdateStatus) => {
+        const view = buildAppUpdateBotView(status, locale);
+        return client!.editMessage(update.peer, { message: Number(update.msgId), text: view.text, buttons: view.buttons });
+    };
+
+    if (data === 'upd_check') {
+        await client!.invoke(new Api.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, 'bot.update.checking') })).catch(() => undefined);
+        await show(await updater.checkNow());
+        return;
     }
+    if (data === 'upd_download') {
+        await client!.invoke(new Api.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: isEn ? 'Downloading update...' : '正在下载更新包...' })).catch(() => undefined);
+        try {
+            await show(await updater.downloadUpdate());
+        } catch {
+            await show(await updater.getStatus());
+        }
+        return;
+    }
+    if (data === 'upd_restart') {
+        await client!.invoke(new Api.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: isEn ? 'Restarting...' : '正在重启生效...' })).catch(() => undefined);
+        try {
+            await show(await updater.restartAndApply());
+        } catch {
+            await show(await updater.getStatus());
+        }
+        return;
+    }
+    await client!.invoke(new Api.messages.SetBotCallbackAnswer({ queryId: update.queryId })).catch(() => undefined);
 }
 
 // GramJS Client
@@ -2898,8 +2921,6 @@ export async function initTelegramBot(credentialsOverride?: TelegramBotCredentia
             displayName: [me?.firstName, me?.lastName].filter(Boolean).join(' ') || null,
         });
         markTelegramBotReady();
-        // A Bot-started upgrade restarts this process; report its result once settled.
-        watchTelegramUpdateResult();
 
         digestTimer = setInterval(() => {
             if (!client) return;

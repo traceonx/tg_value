@@ -16,7 +16,7 @@ import { IndeterminateSpinner } from "../ui/IndeterminateSpinner";
 import { errorCode, errorMessage } from "../../services/unknownError";
 import { Dialog } from "../ui/Dialog";
 import { TelegramUserAccountsPanel } from "./TelegramUserAccountsPanel";
-import { DockerUpdate } from './DockerUpdate';
+import { AppUpdate } from './AppUpdate';
 import { Card, CardHeader } from '../ui/Card';
 import { underlineTabClass } from '../ui/Tabs';
 import { updateStatusKey } from '../../services/updateStatus';
@@ -1133,7 +1133,7 @@ export const SettingsPage = ({ storageStats, onSignedOut, onOpenTasksForAccount,
                         </div>
                     }
                 />
-                <DockerUpdate />
+                <AppUpdate />
             </SettingsSection>
             </>}
 
