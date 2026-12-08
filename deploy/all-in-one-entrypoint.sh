@@ -26,6 +26,16 @@ APP_OVERLAY_DIR="${TG_VAULT_APP_OVERLAY_DIR:-/data/app-current}"
 APP_PREVIOUS_DIR="${TG_VAULT_APP_PREVIOUS_DIR:-/data/app-previous}"
 RESTART_EXIT_CODE=75
 
+link_overlay_runtime() {
+    local target="$1"
+    if [[ -d /app/node_modules ]]; then
+        ln -sfn /app/node_modules "$target/node_modules"
+    fi
+    if [[ -f /app/package.json && ! -f "$target/package.json" ]]; then
+        ln -sfn /app/package.json "$target/package.json"
+    fi
+}
+
 apply_pending_update() {
     local flag="$UPDATE_DIR/apply.flag"
     local staged="$UPDATE_DIR/staged/extracted"
@@ -39,6 +49,7 @@ apply_pending_update() {
         fi
         mv "$staged" "$APP_OVERLAY_DIR"
         cp -f "$flag" "$APP_OVERLAY_DIR/.applied-meta.json" 2>/dev/null || true
+        link_overlay_runtime "$APP_OVERLAY_DIR"
         chown -R node:node "$APP_OVERLAY_DIR" 2>/dev/null || true
     fi
     rm -f "$flag"
@@ -52,7 +63,12 @@ resolve_app_root() {
         if [[ -f "$APP_OVERLAY_DIR/.applied-meta.json" ]]; then
             applied_image_rev="$(node -e "try{const m=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));process.stdout.write(String(m.imageRevision||''))}catch{}" "$APP_OVERLAY_DIR/.applied-meta.json" 2>/dev/null || true)"
         fi
-        if [[ -z "$image_rev" || -z "$applied_image_rev" || "$image_rev" == "$applied_image_rev" ]]; then
+        local norm_image="${image_rev:0:12}"
+        local norm_applied="${applied_image_rev:0:12}"
+        norm_image="${norm_image,,}"
+        norm_applied="${norm_applied,,}"
+        if [[ -z "$norm_image" || -z "$norm_applied" || "$norm_image" == "$norm_applied" ]]; then
+            link_overlay_runtime "$APP_OVERLAY_DIR"
             printf '%s\n' "$APP_OVERLAY_DIR"
             return 0
         fi
@@ -110,13 +126,12 @@ if [[ "$(su-exec postgres psql -d postgres -Atc "SELECT 1 FROM pg_database WHERE
     su-exec postgres createdb -O tgvault tgvault
 fi
 
-# MoviePilot V3-style in-container supervision loop: exit code 75 applies a verified
-# staged bundle atomically and restarts Node without stopping PostgreSQL or needing Docker Socket.
+# In-container supervision loop: exit code 75 applies a verified staged bundle
+# atomically and restarts Node without stopping PostgreSQL or needing Docker Socket.
 while true; do
     apply_pending_update
     app_root="$(resolve_app_root)"
     export FRONTEND_DIR="$app_root/public"
-    export NODE_PATH="/app/node_modules"
     if [[ -f "$app_root/.applied-meta.json" ]]; then
         export TG_VAULT_APP_VERSION="$(node -e "try{const m=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));process.stdout.write(String(m.version||''))}catch{}" "$app_root/.applied-meta.json" 2>/dev/null || true)"
         export TG_VAULT_APP_REVISION="$(node -e "try{const m=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));process.stdout.write(String(m.revision||''))}catch{}" "$app_root/.applied-meta.json" 2>/dev/null || true)"
@@ -124,6 +139,7 @@ while true; do
         unset TG_VAULT_APP_VERSION TG_VAULT_APP_REVISION || true
     fi
 
+    started_at="$(date +%s)"
     su-exec node node "$app_root/dist/index.js" &
     app_pid=$!
 
@@ -144,6 +160,18 @@ while true; do
 
     # If Node exited with code 75, loop to apply staged update and restart Node in place.
     if [[ "$status" == "$RESTART_EXIT_CODE" ]]; then
+        app_pid=''
+        continue
+    fi
+
+    # Safety rollback: if an applied overlay crashes within 10s of startup, roll back and retry once.
+    elapsed="$(( $(date +%s) - started_at ))"
+    if [[ "$app_root" == "$APP_OVERLAY_DIR" && "$elapsed" -lt 10 ]]; then
+        echo "Applied update overlay crashed within ${elapsed}s (exit $status); rolling back." >&2
+        rm -rf "$APP_OVERLAY_DIR"
+        if [[ -d "$APP_PREVIOUS_DIR" ]]; then
+            mv "$APP_PREVIOUS_DIR" "$APP_OVERLAY_DIR"
+        fi
         app_pid=''
         continue
     fi

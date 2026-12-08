@@ -47,7 +47,9 @@ export function AppUpdate() {
         if (!status) return;
         const active = status.phase === 'downloading' || status.phase === 'restarting' || reconnecting;
         if (!active) return;
+        const startedAt = Date.now();
         const timer = window.setInterval(async () => {
+            if (reconnecting && Date.now() - startedAt < 2_000) return;
             try {
                 const next = await systemClient.getAppUpdate();
                 setStatus(next);

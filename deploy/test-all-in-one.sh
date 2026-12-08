@@ -9,23 +9,25 @@ cleanup() {
     docker volume rm "$volume" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
-# Exercise the MoviePilot V3-style in-container update staging & atomic swap helpers.
+# Exercise the in-container update staging, atomic swap, SHA prefix matching, and ESM runtime symlinks.
 docker run --rm --entrypoint bash "$image" -Eeuo pipefail -c '
+    eval "$(sed -n "/^link_overlay_runtime()/,/^}/p" /usr/local/bin/tg-vault-entrypoint)"
     eval "$(sed -n "/^apply_pending_update()/,/^}/p" /usr/local/bin/tg-vault-entrypoint)"
     eval "$(sed -n "/^resolve_app_root()/,/^}/p" /usr/local/bin/tg-vault-entrypoint)"
     export UPDATE_DIR=/tmp/test-updates
     export APP_OVERLAY_DIR=/tmp/test-app-current
     export APP_PREVIOUS_DIR=/tmp/test-app-previous
-    export TG_VAULT_IMAGE_REVISION=rev-image-1
+    export TG_VAULT_IMAGE_REVISION=a2c12a901234567890abcdef1234567890abcdef
     [[ "$(resolve_app_root)" == "/app" ]]
     mkdir -p "$UPDATE_DIR/staged/extracted/dist" "$UPDATE_DIR/staged/extracted/public"
-    echo "ok" > "$UPDATE_DIR/staged/extracted/dist/index.js"
+    echo "import express from \"express\"; console.log(typeof express);" > "$UPDATE_DIR/staged/extracted/dist/index.js"
     echo "<html></html>" > "$UPDATE_DIR/staged/extracted/public/index.html"
-    printf "{\"version\":\"2.5.0\",\"revision\":\"rev-new\",\"imageRevision\":\"rev-image-1\"}" > "$UPDATE_DIR/apply.flag"
+    printf "{\"version\":\"2.5.0\",\"revision\":\"9999999\",\"imageRevision\":\"a2c12a901234\"}" > "$UPDATE_DIR/apply.flag"
     apply_pending_update
     [[ ! -f "$UPDATE_DIR/apply.flag" ]]
     [[ "$(resolve_app_root)" == "$APP_OVERLAY_DIR" ]]
-    export TG_VAULT_IMAGE_REVISION=rev-image-2
+    [[ "$(su-exec node node "$APP_OVERLAY_DIR/dist/index.js")" == "function" ]]
+    export TG_VAULT_IMAGE_REVISION=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
     [[ "$(resolve_app_root)" == "/app" ]]
 '
 docker volume create "$volume" >/dev/null
