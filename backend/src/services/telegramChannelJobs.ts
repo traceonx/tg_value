@@ -14,6 +14,7 @@ import {
     type StorageAccountCooldown,
 } from './storageCooldown.js';
 import { getTelegramUserClient, isTelegramUserClientReady } from './telegramUserClient.js';
+import { telegramUserClientPool } from './telegramUserClientPool.js';
 import { classifyTelegramDownloadAccountError, selectTelegramDownloadAccount, stopTelegramAccountForError } from './telegramMultiAccountRuntime.js';
 import { abortChannelExecutionForLeaseLoss, downloadTelegramChannelRange, getTelegramDownloadPreview, getChannelTaskAbortSignal, releaseChannelTaskAbortSignal, type TelegramDownloadMessageRef } from './telegramUpload.js';
 import { getSetting } from '../utils/settings.js';
@@ -23,6 +24,7 @@ import { annotateTelegramMediaGroup } from '../utils/telegramMediaGroup.js';
 import { lockStorageAccountForUse } from './storageAccountLifecycle.js';
 import { resolveTelegramWriteCommittedWithQuery, claimTelegramWriteReconciliations, resolveClaimedTelegramWrite } from './telegramWriteReconciliation.js';
 import { parseDateOnlyStrict, parseTelegramDateRange } from './telegramDateRange.js';
+import { telegramDownloadFileName } from './telegramMessageLink.js';
 import { normalizeTelegramChannelSource } from './telegramChannelSource.js';
 import { enqueueTelegramNotification } from './telegramNotificationDelivery.js';
 import { resolveSubscriptionTarget } from './telegramSubscriptionManagement.js';
@@ -672,6 +674,77 @@ export async function createSubscriptionDownloadJob(input: {
         finished_at: null,
     });
     return jobId;
+}
+
+export async function createChannelSearchDownloadJob(input: {
+    userId?: number;
+    chatId?: number | null;
+    source: string;
+    messageIds: number[];
+    fileNames?: Record<number, string>;
+    folderOverride?: string | null;
+    target?: StorageTargetSnapshot;
+    preferredAccountId?: string;
+    locale?: TelegramLocale;
+}): Promise<{ jobId: string; totalCount: number }> {
+    const locale = input.locale || DEFAULT_LOCALE;
+    const ids = Array.from(new Set(input.messageIds.filter(id => Number.isSafeInteger(id) && id > 0))).sort((left, right) => left - right);
+    if (ids.length === 0) throw new Error(t(locale, 'channels.errors.noDownloadableMessages'));
+
+    const leased = input.preferredAccountId
+        ? telegramUserClientPool.acquireAccount(input.preferredAccountId)
+        : null;
+    const selected = leased || await selectTelegramDownloadAccount(input.source, { waitForCapacity: true });
+    if (!selected) throw new Error(t(locale, 'channels.errors.downloaderNotReady'));
+
+    let refs: TelegramDownloadMessageRef[];
+    try {
+        const messages = (await selected.client.getMessages(input.source as any, { ids })).filter(Boolean) as Api.Message[];
+        const downloadable = await filterConfiguredTelegramBatchMessages(await expandMessagesWithMediaGroups(selected.client, input.source, messages));
+        refs = downloadable.map(message => toChannelDownloadRef(input.source, message)).filter((ref): ref is TelegramDownloadMessageRef => Boolean(ref));
+        propagateTelegramDownloadGroupContext(refs);
+        if (input.fileNames) {
+            for (const ref of refs) {
+                const requested = input.fileNames[ref.id]?.trim();
+                if (!requested || !ref.fileInfo) continue;
+                ref.fileInfo = {
+                    ...ref.fileInfo,
+                    fileName: telegramDownloadFileName(requested, ref.fileInfo.fileName),
+                    generatedName: false,
+                };
+            }
+        }
+    } catch (error) {
+        await stopTelegramAccountForError(selected.accountId, error).catch(() => undefined);
+        throw error;
+    } finally {
+        selected.release();
+    }
+
+    if (refs.length === 0) throw new Error(t(locale, 'channels.errors.sourceMessageUnavailable'));
+
+    const jobId = await createJob({
+        userId: input.userId ?? 0,
+        chatId: input.chatId === null || input.chatId === undefined ? undefined : String(input.chatId),
+        kind: 'search_download',
+        source: input.source,
+        target: input.target ?? storageManager.getActiveTarget(),
+        params: {
+            source: input.source,
+            messageIds: ids,
+            ...(input.preferredAccountId ? { preferredAccountId: input.preferredAccountId } : {}),
+        },
+    });
+    await persistDownloadRefs(jobId, input.source, refs, input.folderOverride || null);
+    await updateJob(jobId, {
+        status: 'pending',
+        scan_status: 'done',
+        download_status: 'pending',
+        total_count: refs.length,
+        error: null,
+        finished_at: null,
+    });
+    return { jobId, totalCount: refs.length };
 }
 
 async function getJob(jobId: string) {

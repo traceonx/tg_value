@@ -26,6 +26,7 @@ export const BOT_COMMANDS: BotCommandDefinition[] = [
     { command: 'tg_link', description: '链接下载 / 名称或日期分类', helpDescription: '发送链接和可选文件夹名；省略名称时按上海时区当天日期分类', category: 'main', usage: '[消息链接] [文件夹名]', menu: true, help: true },
     { command: 'list', description: '查看最近文件', helpDescription: '查看最近文件和可复制的文件 ID', category: 'files', usage: '[数量] [页码]', menu: true, help: true },
     { command: 'find', description: '搜索和操作文件', helpDescription: '按名称、类型、目录、日期或收藏搜索文件并打开操作卡', category: 'files', usage: '[关键词] [type:image|video|audio|document] [folder:目录] [after:YYYY-MM-DD] [before:YYYY-MM-DD] [fav]', menu: true, help: true },
+    { command: 'search', description: '搜索所有已加入频道的视频', helpDescription: '跨所有已启用账号搜索已加入频道中的视频并一键下载', category: 'channels', aliases: ['tg_search', 'channel_search'], usage: '<关键词>', menu: false, help: true },
     { command: 'tg_sub', description: '管理频道自动同步', helpDescription: '打开频道订阅管理向导', category: 'channels', aliases: ['tg_subscribe'], menu: true, help: true },
     { command: 'storage_switch', description: '切换系统默认存储', helpDescription: '切换所有新任务使用的系统默认存储', category: 'settings', aliases: ['switch_storage', 'storage_source'], menu: true, help: true },
     { command: 'target', description: '设置当前聊天存储目标', helpDescription: '设置下一次或当前聊天持续使用的存储账户；不修改系统默认', category: 'files', menu: true, help: true },

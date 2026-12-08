@@ -63,3 +63,8 @@ test('dashboard has its own stable path', () => {
     assert.deepEqual(parseAppRoute({ pathname: '/dashboard', search: '' }), { kind: 'dashboard', needsReplace: false });
     assert.equal(appRouteHref(routeForCategory('dashboard')), '/dashboard');
 });
+
+test('channel search has its own stable path', () => {
+    assert.deepEqual(parseAppRoute({ pathname: '/search', search: '' }), { kind: 'search', needsReplace: false });
+    assert.equal(appRouteHref(routeForCategory('search')), '/search');
+});

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Folder, Settings, Menu, X, Star, LogOut, ListChecks, ListFilter, Monitor, Moon, Sun, UploadCloud, ExternalLink, Sparkles, LayoutDashboard } from "lucide-react";
+import { Folder, Settings, Menu, X, Star, LogOut, ListChecks, ListFilter, Monitor, Moon, Sun, UploadCloud, ExternalLink, Sparkles, LayoutDashboard, Search } from "lucide-react";
 import { Button } from "../ui/Button";
 import { cn } from "../../lib/utils";
 import { useTranslation } from "react-i18next";
@@ -131,6 +131,7 @@ export const AppLayout = ({ children, activeCategory, onCategoryChange, storageS
             { id: "upload", href: "/", icon: UploadCloud, label: t("sidebar.uploadCenter") },
             { id: "tasks", href: "/tasks", icon: ListChecks, label: t("sidebar.tasks") },
             { id: "subscriptions", href: "/subscriptions", icon: ListFilter, label: t('sidebar.subscriptions') },
+            { id: "search", href: "/search", icon: Search, label: t('sidebar.channelSearch') },
         ] },
         { id: "files", label: t("sidebar.groups.files"), items: [
             { id: "all", href: "/files", icon: Folder, label: t("sidebar.files") },

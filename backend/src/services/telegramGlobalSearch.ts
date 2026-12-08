@@ -1,0 +1,330 @@
+import bigInt from 'big-integer';
+import { Api } from 'telegram';
+import { extractFileInfo, getEstimatedFileSize } from '../utils/telegramMedia.js';
+import { telegramAccountRepository, type TelegramUserAccountRecord } from './telegramAccountRepository.js';
+import { telegramAccountStopReason } from './telegramAccountSafety.js';
+import { stopTelegramAccountForError } from './telegramMultiAccountRuntime.js';
+import { telegramUserClientPool } from './telegramUserClientPool.js';
+
+export interface TelegramGlobalSearchCursor {
+    offsetRate: number;
+    offsetPeerChannelId?: string;
+    offsetPeerAccessHash?: string;
+    offsetId: number;
+}
+
+export interface TelegramGlobalVideoSearchRequest {
+    query: string;
+    accountId?: string;
+    limit?: number;
+    cursors?: Record<string, TelegramGlobalSearchCursor>;
+}
+
+export interface TelegramChannelVideoSearchItem {
+    id: string;
+    source: string;
+    channelId: string;
+    channelTitle: string;
+    channelUsername?: string;
+    messageId: number;
+    date: number;
+    fileName: string;
+    mimeType: string;
+    size: number;
+    duration?: number;
+    caption: string;
+    link: string;
+    accountId: string;
+    accountLabel: string;
+}
+
+export interface TelegramSearchAccountWarning {
+    accountId: string;
+    accountLabel: string;
+    reason: 'cooldown' | 'expired' | 'busy' | 'offline' | 'error';
+    message: string;
+    cooldownSeconds?: number;
+}
+
+export interface TelegramGlobalVideoSearchResult {
+    query: string;
+    items: TelegramChannelVideoSearchItem[];
+    nextCursors: Record<string, TelegramGlobalSearchCursor>;
+    hasMore: boolean;
+    searchedAccountIds: string[];
+    warnings: TelegramSearchAccountWarning[];
+}
+
+export interface TelegramSearchClientLike {
+    invoke(request: Api.messages.SearchGlobal): Promise<any>;
+}
+
+export interface TelegramLeasedSearchAccount {
+    accountId: string;
+    client: TelegramSearchClientLike;
+    release(): void;
+}
+
+export interface TelegramGlobalSearchDeps {
+    listEnabledAccounts(): Promise<TelegramUserAccountRecord[]>;
+    acquireAccount(accountId: string): TelegramLeasedSearchAccount | null;
+    stopAccountForError(accountId: string, error: unknown): Promise<void>;
+    now?: () => number;
+}
+
+const DEFAULT_LIMIT = 20;
+const MAX_LIMIT = 50;
+const VIDEO_EXT_PATTERN = /\.(mp4|mkv|mov|webm|avi|m4v|flv|ts|m2ts|wmv|mpeg|mpg|3gp)$/i;
+
+function formatAccountLabel(account: Pick<TelegramUserAccountRecord, 'displayName' | 'username' | 'id'>): string {
+    if (account.displayName?.trim()) return account.displayName.trim();
+    if (account.username?.trim()) return `@${account.username.trim().replace(/^@/, '')}`;
+    return account.id.slice(0, 8);
+}
+
+function getPeerChannelId(peer: any): string | null {
+    if (!peer) return null;
+    const raw = peer.channelId ?? peer.channel_id;
+    if (raw === undefined || raw === null) return null;
+    const id = String(raw).trim();
+    return /^\d+$/.test(id) ? id : null;
+}
+
+function extractVideoDuration(message: Api.Message): number | undefined {
+    const doc = (message as any)?.document || (message as any)?.video || (message as any)?.media?.document;
+    const attrs = Array.isArray(doc?.attributes) ? doc.attributes : [];
+    const videoAttr = attrs.find((attr: any) => attr?.className === 'DocumentAttributeVideo');
+    const duration = Number(videoAttr?.duration);
+    return Number.isFinite(duration) && duration > 0 ? Math.round(duration) : undefined;
+}
+
+function isAnimatedGif(message: Api.Message): boolean {
+    const doc = (message as any)?.document || (message as any)?.video || (message as any)?.media?.document;
+    const attrs = Array.isArray(doc?.attributes) ? doc.attributes : [];
+    return attrs.some((attr: any) => attr?.className === 'DocumentAttributeAnimated');
+}
+
+export function isSearchableChannelVideoMessage(message: Api.Message): boolean {
+    if (!message || !message.media || (message as any).sticker || isAnimatedGif(message)) return false;
+    const fileInfo = extractFileInfo(message);
+    if (!fileInfo) return false;
+    if (fileInfo.mimeType.toLowerCase().startsWith('video/')) return true;
+    if (VIDEO_EXT_PATTERN.test(fileInfo.fileName)) return true;
+    const doc = (message as any)?.document || (message as any)?.video || (message as any)?.media?.document;
+    const attrs = Array.isArray(doc?.attributes) ? doc.attributes : [];
+    return attrs.some((attr: any) => attr?.className === 'DocumentAttributeVideo');
+}
+
+function buildOffsetPeer(cursor?: TelegramGlobalSearchCursor): Api.TypeInputPeer {
+    if (cursor?.offsetPeerChannelId && /^\d+$/.test(cursor.offsetPeerChannelId)) {
+        const accessHash = cursor.offsetPeerAccessHash && /^-?\d+$/.test(cursor.offsetPeerAccessHash)
+            ? bigInt(cursor.offsetPeerAccessHash)
+            : bigInt.zero;
+        return new Api.InputPeerChannel({
+            channelId: bigInt(cursor.offsetPeerChannelId),
+            accessHash,
+        });
+    }
+    return new Api.InputPeerEmpty();
+}
+
+export async function searchTelegramChannelVideosWithDeps(
+    request: TelegramGlobalVideoSearchRequest,
+    deps: TelegramGlobalSearchDeps,
+): Promise<TelegramGlobalVideoSearchResult> {
+    const query = String(request.query || '').trim();
+    const limit = Math.max(1, Math.min(MAX_LIMIT, Math.floor(Number(request.limit) || DEFAULT_LIMIT)));
+    const now = deps.now ?? Date.now;
+    const cursors = request.cursors || {};
+    const requestedAccountId = request.accountId?.trim() || undefined;
+
+    if (!query) {
+        return { query: '', items: [], nextCursors: {}, hasMore: false, searchedAccountIds: [], warnings: [] };
+    }
+
+    const enabledAccounts = await deps.listEnabledAccounts();
+    const targetAccounts = requestedAccountId
+        ? enabledAccounts.filter(account => account.id === requestedAccountId)
+        : enabledAccounts;
+
+    const deduped = new Map<string, TelegramChannelVideoSearchItem>();
+    const nextCursors: Record<string, TelegramGlobalSearchCursor> = {};
+    const searchedAccountIds: string[] = [];
+    const warnings: TelegramSearchAccountWarning[] = [];
+
+    for (const account of targetAccounts) {
+        const accountLabel = formatAccountLabel(account);
+        if (request.cursors && !cursors[account.id]) {
+            continue;
+        }
+        if (account.healthState === 'session_expired') {
+            warnings.push({
+                accountId: account.id,
+                accountLabel,
+                reason: 'expired',
+                message: '账号会话已失效，已跳过',
+            });
+            continue;
+        }
+        const cooldownUntilMs = account.cooldownUntil ? new Date(account.cooldownUntil).getTime() : 0;
+        if (cooldownUntilMs > now()) {
+            const cooldownSeconds = Math.max(1, Math.ceil((cooldownUntilMs - now()) / 1000));
+            warnings.push({
+                accountId: account.id,
+                accountLabel,
+                reason: 'cooldown',
+                cooldownSeconds,
+                message: `账号冷却中（剩余 ${cooldownSeconds} 秒），已自动跳过`,
+            });
+            continue;
+        }
+
+        const leased = deps.acquireAccount(account.id);
+        if (!leased) {
+            warnings.push({
+                accountId: account.id,
+                accountLabel,
+                reason: 'busy',
+                message: '账号未连接或当前连接已满，已跳过',
+            });
+            continue;
+        }
+
+        try {
+            const cursor = cursors[account.id];
+            const response = await leased.client.invoke(new Api.messages.SearchGlobal({
+                broadcastsOnly: true,
+                q: query,
+                filter: new Api.InputMessagesFilterVideo(),
+                minDate: 0,
+                maxDate: 0,
+                offsetRate: cursor?.offsetRate || 0,
+                offsetPeer: buildOffsetPeer(cursor),
+                offsetId: cursor?.offsetId || 0,
+                limit,
+            }));
+
+            searchedAccountIds.push(account.id);
+            const rawMessages: Api.Message[] = Array.isArray(response?.messages) ? response.messages : [];
+            const chats = new Map<string, any>();
+            for (const chat of Array.isArray(response?.chats) ? response.chats : []) {
+                if (chat?.id !== undefined && chat?.id !== null) {
+                    chats.set(String(chat.id), chat);
+                }
+            }
+
+            let lastChannelMessage: { channelId: string; accessHash?: string; messageId: number; date: number } | null = null;
+
+            for (const message of rawMessages) {
+                if (!message || typeof message.id !== 'number' || message.id <= 0) continue;
+                const channelId = getPeerChannelId((message as any).peerId);
+                if (!channelId) continue;
+                const chat = chats.get(channelId);
+                // Strictly keep broadcast channels (exclude megagroups unless broadcast flag is set).
+                if (chat && chat.broadcast === false) continue;
+
+                const accessHash = chat?.accessHash !== undefined && chat?.accessHash !== null
+                    ? String(chat.accessHash)
+                    : undefined;
+                lastChannelMessage = {
+                    channelId,
+                    accessHash,
+                    messageId: message.id,
+                    date: Number(message.date) || 0,
+                };
+
+                if (!isSearchableChannelVideoMessage(message)) continue;
+                const fileInfo = extractFileInfo(message);
+                if (!fileInfo) continue;
+
+                const username = typeof chat?.username === 'string' && chat.username.trim()
+                    ? chat.username.trim().replace(/^@/, '')
+                    : undefined;
+                const source = username ? `@${username}` : `-100${channelId}`;
+                const key = `${source.toLowerCase()}:${message.id}`;
+                if (deduped.has(key)) continue;
+
+                const channelTitle = String(chat?.title || (username ? `@${username}` : `Channel ${channelId}`));
+                const link = username
+                    ? `https://t.me/${username}/${message.id}`
+                    : `https://t.me/c/${channelId}/${message.id}`;
+
+                deduped.set(key, {
+                    id: `${source}:${message.id}`,
+                    source,
+                    channelId,
+                    channelTitle,
+                    ...(username ? { channelUsername: username } : {}),
+                    messageId: message.id,
+                    date: Number(message.date) || 0,
+                    fileName: fileInfo.fileName,
+                    mimeType: fileInfo.mimeType,
+                    size: getEstimatedFileSize(message),
+                    duration: extractVideoDuration(message),
+                    caption: String((message as any).message || '').trim().slice(0, 300),
+                    link,
+                    accountId: account.id,
+                    accountLabel,
+                });
+            }
+
+            if (rawMessages.length >= limit && lastChannelMessage) {
+                const nextRate = Number(response?.nextRate);
+                nextCursors[account.id] = {
+                    offsetRate: Number.isFinite(nextRate) && nextRate > 0 ? nextRate : lastChannelMessage.date,
+                    offsetPeerChannelId: lastChannelMessage.channelId,
+                    offsetPeerAccessHash: lastChannelMessage.accessHash,
+                    offsetId: lastChannelMessage.messageId,
+                };
+            }
+        } catch (error) {
+            await deps.stopAccountForError(account.id, error).catch(() => undefined);
+            const stop = telegramAccountStopReason(error);
+            if (stop?.kind === 'cooldown') {
+                warnings.push({
+                    accountId: account.id,
+                    accountLabel,
+                    reason: 'cooldown',
+                    cooldownSeconds: stop.seconds,
+                    message: `触发 Telegram 限流，已进入冷却（${stop.seconds} 秒）`,
+                });
+            } else if (stop?.kind === 'expired') {
+                warnings.push({
+                    accountId: account.id,
+                    accountLabel,
+                    reason: 'expired',
+                    message: '账号授权已失效，需要重新登录',
+                });
+            } else {
+                warnings.push({
+                    accountId: account.id,
+                    accountLabel,
+                    reason: 'error',
+                    message: error instanceof Error ? error.message : String(error),
+                });
+            }
+        } finally {
+            leased.release();
+        }
+    }
+
+    const items = [...deduped.values()].sort((left, right) => right.date - left.date || right.messageId - left.messageId);
+    return {
+        query,
+        items,
+        nextCursors,
+        hasMore: Object.keys(nextCursors).length > 0,
+        searchedAccountIds,
+        warnings,
+    };
+}
+
+export async function searchTelegramChannelVideos(
+    request: TelegramGlobalVideoSearchRequest,
+): Promise<TelegramGlobalVideoSearchResult> {
+    return searchTelegramChannelVideosWithDeps(request, {
+        listEnabledAccounts: () => telegramAccountRepository.listEnabledAccounts(),
+        acquireAccount: accountId => telegramUserClientPool.acquireAccount(accountId),
+        stopAccountForError: (accountId, error) => stopTelegramAccountForError(accountId, error),
+    });
+}

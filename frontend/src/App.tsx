@@ -48,6 +48,7 @@ const SettingsPage = lazy(() => import("./components/pages/SettingsPage").then(m
 const DashboardPage = lazy(() => import("./components/pages/DashboardPage").then(module => ({ default: module.DashboardPage })));
 const TasksPage = lazy(() => import("./components/pages/TasksPage").then(module => ({ default: module.TasksPage })));
 const SubscriptionCenter = lazy(() => import("./components/pages/SubscriptionCenter").then(module => ({ default: module.SubscriptionCenter })));
+const ChannelSearchPage = lazy(() => import("./components/pages/ChannelSearchPage").then(module => ({ default: module.ChannelSearchPage })));
 const PreviewModal = lazy(() => import("./components/ui/PreviewModal").then(module => ({ default: module.PreviewModal })));
 const UploadQueueModal = lazy(() => import("./components/ui/UploadQueueModal").then(module => ({ default: module.UploadQueueModal })));
 const CreateFolderModal = lazy(() => import("./components/ui/CreateFolderModal").then(module => ({ default: module.CreateFolderModal })));
@@ -286,7 +287,7 @@ function App() {
   const updateSearchQuery = useCallback((query: string) => {
     clearFileInteractionState();
     setSearchQuery(query);
-    if (!['upload', 'dashboard', 'tasks', 'subscriptions', 'settings'].includes(currentCategory)) {
+    if (!['upload', 'dashboard', 'tasks', 'subscriptions', 'search', 'settings'].includes(currentCategory)) {
       window.history.replaceState({}, '', appRouteHref(routeForCategory(currentCategory, { folder: currentFolder, query })));
     }
   }, [clearFileInteractionState, currentCategory, currentFolder]);
@@ -1248,6 +1249,10 @@ function App() {
           ) : currentCategory === "subscriptions" ? (
             <Suspense fallback={<LazyFallback />}>
               <SubscriptionCenter onUnauthorized={markUnauthenticated} />
+            </Suspense>
+          ) : currentCategory === "search" ? (
+            <Suspense fallback={<LazyFallback />}>
+              <ChannelSearchPage onNavigateTasks={() => navigateRoute(routeForCategory("tasks"))} />
             </Suspense>
           ) : currentCategory === "dashboard" ? (
             <Suspense fallback={<LazyFallback />}>

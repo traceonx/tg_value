@@ -6,6 +6,10 @@ import { scanCommentVideos, CommentVideoChoices, commentVideoMenu, commentMessag
 import { selectTelegramDownloadAccount, stopTelegramAccountForError } from './telegramMultiAccountRuntime.js';
 import type { TelegramMessageLink } from './telegramMessageLink.js';
 import { TelegramLinkFolderChoices, runTelegramLinkFolderChoice } from './telegramLinkFolderChoice.js';
+import { searchTelegramChannelVideos } from './telegramGlobalSearch.js';
+import { BOT_SEARCH_PAGE_SIZE, TelegramBotSearchSessions, buildBotSearchPageView, getBotSearchPageItems } from './telegramBotSearch.js';
+import { createChannelSearchDownloadJob } from './telegramChannelJobs.js';
+import { joinFolderPath, normalizeFolderPath } from '../utils/folderPath.js';
 import { handleTelegramFolderCallback } from './telegramCommands.js';
 import { installTelegramPromptCopy } from './telegramPromptCopy.js';
 import { resolveTelegramStorageFolderPersistent } from '../utils/telegramPathSettings.js';
@@ -329,6 +333,275 @@ async function handleUpdateCallback(update: Api.UpdateBotCallbackQuery, data: st
 let client: TelegramClient | null = null;
 const linkFolderChoices = new TelegramLinkFolderChoices<Api.Message>();
 const commentVideoChoices = new CommentVideoChoices<{ message: Api.Message; link: TelegramMessageLink }>();
+const botSearchSessions = new TelegramBotSearchSessions();
+
+async function handleGlobalChannelSearch(message: Api.Message, senderId: number, rawQuery: string, locale: TelegramLocale) {
+    const query = rawQuery.trim();
+    const isEn = locale === 'en';
+    if (!query) {
+        await message.reply({
+            message: isEn
+                ? '🔎 Usage: /search <keyword>\nSearches videos across all channels joined by your enabled Telegram accounts.'
+                : '🔎 用法：/search <关键词>\n示例：/search 4K 航拍\n将在所有已启用账号加入的频道中搜索视频，支持一键下载、翻页和修改保存目录。',
+            parseMode: false,
+        });
+        return;
+    }
+    const searchingMsg = await message.reply({
+        message: isEn ? `🔎 Searching channel videos for "${query}"...` : `🔎 正在跨频道搜索「${query}」...`,
+        parseMode: false,
+    });
+    try {
+        const result = await searchTelegramChannelVideos({ query, limit: 15 });
+        const scope = `${messageChatKey(message, senderId)}:${senderId}`;
+        const queryFolder = query.replace(/[\\/:*?"<>|\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 48);
+        const autoFolder = linkFolderChoices.recentFolder(scope)
+            || (queryFolder ? normalizeFolderPath(queryFolder) : telegramMessageLinkFolderName({ source: '@search', messageId: 1 }));
+        const session = botSearchSessions.create({
+            scope,
+            query: result.query,
+            folder: autoFolder,
+            items: result.items,
+            nextCursors: result.nextCursors,
+            hasMore: result.hasMore,
+            warnings: result.warnings,
+        });
+        const view = buildBotSearchPageView(session, locale);
+        if (searchingMsg?.id && client) {
+            session.messageId = Number(searchingMsg.id);
+            session.peer = message.peerId;
+            await client.editMessage(message.peerId, {
+                message: Number(searchingMsg.id),
+                text: view.message,
+                parseMode: false,
+                buttons: view.buttons,
+            }).catch(async () => {
+                const sent = await message.reply({ message: view.message, parseMode: false, buttons: view.buttons });
+                if (sent?.id) { session.messageId = Number(sent.id); session.peer = message.peerId; }
+            });
+        } else {
+            const sent = await message.reply({ message: view.message, parseMode: false, buttons: view.buttons });
+            if (sent?.id) { session.messageId = Number(sent.id); session.peer = message.peerId; }
+        }
+    } catch (error) {
+        const errText = isEn
+            ? `❌ Search failed: ${error instanceof Error ? error.message : String(error)}`
+            : `❌ 频道搜索失败：${error instanceof Error ? error.message : String(error)}`;
+        await message.reply({ message: errText, parseMode: false });
+    }
+}
+
+async function applyPendingBotSearchFolderInput(message: Api.Message, senderId: number, text: string): Promise<boolean> {
+    const scope = `${messageChatKey(message, senderId)}:${senderId}`;
+    const session = botSearchSessions.consumePendingFolderInput(scope);
+    if (!session) return false;
+    const locale = await getTelegramUserLocaleOrDefault(senderId);
+    const isEn = locale === 'en';
+    if (isCancelInput(text)) {
+        await message.reply({
+            message: isEn ? `Kept save folder: ${session.folder}` : `已保持保存目录：${session.folder}`,
+            parseMode: false,
+        });
+        return true;
+    }
+    try {
+        const raw = text.trim();
+        if (!raw || raw.startsWith('/') || raw.endsWith('/')) {
+            throw new Error(isEn ? 'Folder must be a relative path.' : '目录必须是相对路径且不能以 / 开头或结尾');
+        }
+        const normalized = normalizeFolderPath(raw);
+        session.folder = normalized;
+        linkFolderChoices.rememberFolder(scope, normalized);
+        if (client && session.peer && session.messageId) {
+            const view = buildBotSearchPageView(session, locale);
+            await client.editMessage(session.peer, {
+                message: session.messageId,
+                text: view.message,
+                parseMode: false,
+                buttons: view.buttons,
+            }).catch(() => undefined);
+        }
+        await message.reply({
+            message: isEn ? `📁 Save folder updated to: ${normalized}` : `📁 保存目录已修改为：${normalized}`,
+            parseMode: false,
+        });
+        return true;
+    } catch (error) {
+        botSearchSessions.setPendingFolderInput(scope, session.token);
+        await message.reply({
+            message: isEn
+                ? `❌ Invalid folder: ${error instanceof Error ? error.message : String(error)}\nSend a folder name again or "cancel".`
+                : `❌ 目录无效：${error instanceof Error ? error.message : String(error)}\n请重新发送目录名，或发送“取消”。`,
+            parseMode: false,
+        });
+        return true;
+    }
+}
+
+async function handleGlobalSearchCallback(update: Api.UpdateBotCallbackQuery, data: string) {
+    const senderId = update.userId.toJSNumber();
+    if (!(await isAuthenticatedAsync(senderId))) {
+        await client!.invoke(new Api.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
+        return;
+    }
+    const locale = await getTelegramUserLocaleOrDefault(senderId);
+    const isEn = locale === 'en';
+    const match = /^gsearch_([a-f0-9]{16})_(dl_(\d+)|all|prev|next|folder)$/.exec(data);
+    const scope = `${callbackChatKey(update, senderId)}:${senderId}`;
+    const session = match ? botSearchSessions.get(match[1], scope) : null;
+    if (!match || !session) {
+        await client!.invoke(new Api.messages.SetBotCallbackAnswer({
+            queryId: update.queryId,
+            message: isEn ? 'Search session expired. Please run /search again.' : '搜索结果已过期，请重新发送 /search 关键词。',
+            alert: true,
+        })).catch(() => undefined);
+        return;
+    }
+
+    session.messageId = Number(update.msgId);
+    session.peer = update.peer;
+    const action = match[2];
+    const refreshMenu = async () => {
+        const view = buildBotSearchPageView(session, locale);
+        await client!.editMessage(update.peer, {
+            message: Number(update.msgId),
+            text: view.message,
+            parseMode: false,
+            buttons: view.buttons,
+        }).catch(() => undefined);
+    };
+
+    if (action === 'folder') {
+        botSearchSessions.setPendingFolderInput(scope, session.token);
+        await client!.invoke(new Api.messages.SetBotCallbackAnswer({
+            queryId: update.queryId,
+            message: isEn ? 'Send the new folder name in chat' : '请直接发送新的保存目录名称',
+        })).catch(() => undefined);
+        await client!.sendMessage(update.peer, {
+            message: isEn
+                ? `📁 Current save folder: ${session.folder}\nReply with the new folder name (e.g. Clips/4K), or send "cancel" to keep it.`
+                : `📁 当前保存目录：${session.folder}\n请直接发送新的保存目录名（例如：4K素材/航拍），发送“取消”保持不变。`,
+            parseMode: false,
+        }).catch(() => undefined);
+        return;
+    }
+
+    if (action === 'prev') {
+        session.page = Math.max(0, session.page - 1);
+        await client!.invoke(new Api.messages.SetBotCallbackAnswer({ queryId: update.queryId })).catch(() => undefined);
+        await refreshMenu();
+        return;
+    }
+
+    if (action === 'next') {
+        const nextPageStart = (session.page + 1) * BOT_SEARCH_PAGE_SIZE;
+        if (nextPageStart >= session.items.length && session.hasMore) {
+            await client!.invoke(new Api.messages.SetBotCallbackAnswer({
+                queryId: update.queryId,
+                message: isEn ? 'Loading more...' : '正在加载下一页...',
+            })).catch(() => undefined);
+            try {
+                const more = await searchTelegramChannelVideos({
+                    query: session.query,
+                    limit: 15,
+                    cursors: session.nextCursors,
+                });
+                const added = botSearchSessions.appendPage(session, more.items, more.nextCursors, more.hasMore, more.warnings);
+                if (added > 0 || nextPageStart < session.items.length) {
+                    session.page += 1;
+                }
+            } catch (error) {
+                console.warn('Bot search load more failed:', error);
+            }
+        } else if (nextPageStart < session.items.length) {
+            session.page += 1;
+            await client!.invoke(new Api.messages.SetBotCallbackAnswer({ queryId: update.queryId })).catch(() => undefined);
+        } else {
+            await client!.invoke(new Api.messages.SetBotCallbackAnswer({
+                queryId: update.queryId,
+                message: isEn ? 'No more results' : '已经是最后一页了',
+            })).catch(() => undefined);
+        }
+        await refreshMenu();
+        return;
+    }
+
+    const pageItems = getBotSearchPageItems(session);
+    const targets = action === 'all'
+        ? pageItems.filter(item => !session.queuedIds.has(item.id))
+        : (() => {
+            const idx = Number(match[3]);
+            const picked = pageItems[idx];
+            return picked && !session.queuedIds.has(picked.id) ? [picked] : [];
+        })();
+
+    if (targets.length === 0) {
+        await client!.invoke(new Api.messages.SetBotCallbackAnswer({
+            queryId: update.queryId,
+            message: isEn ? 'Already queued for download' : '已在下载队列中',
+        })).catch(() => undefined);
+        return;
+    }
+
+    await client!.invoke(new Api.messages.SetBotCallbackAnswer({
+        queryId: update.queryId,
+        message: isEn ? `Queuing ${targets.length} video(s)...` : `正在加入下载队列（${targets.length} 个）...`,
+    })).catch(() => undefined);
+
+    const chatIdStr = callbackChatKey(update, senderId);
+    const baseFolder = await resolveTelegramStorageFolderPersistent(chatIdStr, null);
+    const folderOverride = joinFolderPath(baseFolder, session.folder);
+    linkFolderChoices.rememberFolder(scope, session.folder);
+    const selectedTarget = await consumeOrGetTelegramTargetState(chatIdStr);
+    const storageTarget = selectedTarget
+        ? storageManager.getTarget(selectedTarget.provider, selectedTarget.accountId)
+        : storageManager.getActiveTarget();
+
+    const grouped = new Map<string, { source: string; accountId?: string; ids: number[]; itemIds: string[] }>();
+    for (const item of targets) {
+        const key = `${item.source.toLowerCase()}::${item.accountId}`;
+        const bucket = grouped.get(key) || { source: item.source, accountId: item.accountId, ids: [], itemIds: [] };
+        bucket.ids.push(item.messageId);
+        bucket.itemIds.push(item.id);
+        grouped.set(key, bucket);
+    }
+
+    let queuedCount = 0;
+    const errors: string[] = [];
+    for (const group of grouped.values()) {
+        try {
+            const created = await createChannelSearchDownloadJob({
+                userId: senderId,
+                chatId: Number(chatIdStr) || null,
+                source: group.source,
+                messageIds: group.ids,
+                folderOverride,
+                target: storageTarget,
+                preferredAccountId: group.accountId,
+                locale,
+            });
+            queuedCount += created.totalCount;
+            group.itemIds.forEach(id => session.queuedIds.add(id));
+        } catch (error) {
+            errors.push(`${group.source}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+    }
+
+    await refreshMenu();
+    if (queuedCount > 0) {
+        await client!.sendMessage(update.peer, {
+            message: isEn
+                ? `✅ Queued ${queuedCount} video(s) into download tasks\n📁 Folder: ${folderOverride}`
+                : `✅ 已加入后台下载队列（${queuedCount} 个视频）\n📁 保存目录：${folderOverride}`,
+            parseMode: false,
+        }).catch(() => undefined);
+    } else if (errors.length > 0) {
+        await client!.sendMessage(update.peer, {
+            message: isEn ? `❌ Failed to queue download: ${errors[0]}` : `❌ 加入下载队列失败：${errors[0]}`,
+            parseMode: false,
+        }).catch(() => undefined);
+    }
+}
 
 async function showCommentVideos(message: Api.Message, senderId: number, link: TelegramMessageLink, locale: TelegramLocale, offsetId = 0): Promise<boolean> {
     await assertTelegramSourceAllowed(link.source, [], locale);
@@ -439,6 +712,26 @@ async function downloadMessageLink(message: Api.Message, senderId: number, link:
     }
 }
 
+async function editLinkFolderChoiceMessage(peer: Api.TypePeer, msgId: number, text: string, allowCooldownRetry = true): Promise<void> {
+    const activeClient = client;
+    if (!activeClient) return;
+    try {
+        await activeClient.editMessage(peer, { message: msgId, text, parseMode: false });
+    } catch (error: any) {
+        if (error?.errorMessage === 'MESSAGE_NOT_MODIFIED' || error?.message?.includes?.('MESSAGE_NOT_MODIFIED')) return;
+        const reason = telegramAccountStopReason(error);
+        if (allowCooldownRetry && reason?.kind === 'cooldown') {
+            const delayMs = Math.min(Math.max(reason.seconds, 1), 60) * 1000 + 250;
+            const timer = setTimeout(() => {
+                if (client !== activeClient) return;
+                void editLinkFolderChoiceMessage(peer, msgId, text, false).catch(() => undefined);
+            }, delayMs);
+            timer.unref?.();
+        }
+        throw error;
+    }
+}
+
 async function handleLinkFolderChoice(update: Api.UpdateBotCallbackQuery, data: string) {
     const senderId = update.userId.toJSNumber();
     if (!(await isAuthenticatedAsync(senderId))) {
@@ -448,8 +741,13 @@ async function handleLinkFolderChoice(update: Api.UpdateBotCallbackQuery, data: 
     const locale = await getTelegramUserLocaleOrDefault(senderId);
     const match = /^linkfolder_([a-f0-9]{32})_(yes|no)$/.exec(data);
     await runTelegramLinkFolderChoice(linkFolderChoices, match?.[1] || '', `${callbackChatKey(update, senderId)}:${senderId}`, match?.[2] === 'yes', {
-        answer: accepted => client!.invoke(new Api.messages.SetBotCallbackAnswer({ queryId: update.queryId, ...(accepted ? {} : { message: t(locale, 'bot.link.folderExpired'), alert: true }) })),
-        update: folder => client!.editMessage(update.peer, { message: Number(update.msgId), text: t(locale, 'bot.link.folderSelected', { folder }), parseMode: false, buttons: new Api.ReplyInlineMarkup({ rows: [] }) }),
+        answer: (accepted, folder) => client!.invoke(new Api.messages.SetBotCallbackAnswer({
+            queryId: update.queryId,
+            ...(accepted
+                ? (folder ? { message: t(locale, 'bot.link.folderSelected', { folder }) } : {})
+                : { message: t(locale, 'bot.link.folderExpired'), alert: true }),
+        })),
+        update: folder => editLinkFolderChoiceMessage(update.peer, Number(update.msgId), t(locale, 'bot.link.folderSelected', { folder })),
         download: (message, link) => downloadMessageLink(message, senderId, link, locale),
         feedbackError: error => console.warn('Telegram folder choice feedback failed:', error),
     });
@@ -1995,6 +2293,7 @@ export async function initTelegramBot(credentialsOverride?: TelegramBotCredentia
 
                 if (!text.startsWith('/')) {
 
+                    if (await applyPendingBotSearchFolderInput(message, senderId, text)) return;
                     try {
                         if (await applyPendingTelegramFileMutation(message, senderId, text)) return;
                     } catch (error) {
@@ -2184,6 +2483,15 @@ export async function initTelegramBot(credentialsOverride?: TelegramBotCredentia
 
                 if (text === '/find' || text.startsWith('/find ')) {
                     await handleFind(message, text.split(/\s+/).slice(1), await getTelegramUserLocaleOrDefault(senderId));
+                    return;
+                }
+
+                if (text === '/search' || text.startsWith('/search ')) {
+                    if (!(await isAuthenticatedAsync(senderId))) {
+                        await message.reply({ message: MSG.AUTH_REQUIRED });
+                        return;
+                    }
+                    await handleGlobalChannelSearch(message, senderId, text.slice('/search'.length), await getTelegramUserLocaleOrDefault(senderId));
                     return;
                 }
 
@@ -2437,6 +2745,11 @@ export async function initTelegramBot(credentialsOverride?: TelegramBotCredentia
 
                 if (data.startsWith('linkfolder_')) {
                     await handleLinkFolderChoice(callbackUpdate, data);
+                    return;
+                }
+
+                if (data.startsWith('gsearch_')) {
+                    await handleGlobalSearchCallback(callbackUpdate, data);
                     return;
                 }
 

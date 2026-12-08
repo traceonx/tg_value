@@ -13,6 +13,7 @@ import chunkedUploadRouter from './routes/chunkedUpload.js';
 import tasksRouter from './routes/tasks.js';
 import subscriptionsRouter from './routes/subscriptions.js';
 import authRouter, { requireAuth } from './routes/auth.js';
+import searchRouter from './routes/search.js';
 import { createSystemRouter } from './routes/system.js';
 import { requireAuthOrSignedUrl } from './middleware/signedUrl.js';
 import { initTelegramBot, scheduleTelegramBotPostStartup, sendUpdateNotificationToUser } from './services/telegramBot.js';
@@ -189,6 +190,7 @@ app.use('/api/v1/upload', apiUploadRouter);
 app.use('/api/chunked', requireAuth, chunkedUploadRouter);
 app.use('/api/tasks', tasksRouter);
 app.use('/api/subscriptions', subscriptionsRouter);
+app.use('/api/search', searchRouter);
 app.use('/api/storage', storageRouter);
 app.use('/api/system', createSystemRouter(updateChecker));
 

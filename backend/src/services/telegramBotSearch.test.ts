@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+    TelegramBotSearchSessions,
+    buildBotSearchPageView,
+    getBotSearchPageItems,
+} from './telegramBotSearch.js';
+import type { TelegramChannelVideoSearchItem } from './telegramGlobalSearch.js';
+
+function makeItem(index: number): TelegramChannelVideoSearchItem {
+    return {
+        id: `@demo:${index}`,
+        source: '@demo',
+        channelId: '100',
+        channelTitle: '测试频道',
+        channelUsername: 'demo',
+        messageId: index,
+        date: 1700000000 + index,
+        fileName: `video_${index}.mp4`,
+        mimeType: 'video/mp4',
+        size: 10 * 1024 * 1024,
+        duration: 125,
+        caption: `视频简介 ${index}`,
+        link: `https://t.me/demo/${index}`,
+        accountId: 'acc-1',
+        accountLabel: '主号',
+    };
+}
+
+test('bot search sessions isolate scopes, paginate 5 per page, and mark queued buttons', () => {
+    let now = 1_000_000;
+    const store = new TelegramBotSearchSessions(() => now);
+    const session = store.create({
+        scope: 'chat:1',
+        query: '航拍',
+        folder: '4K素材',
+        items: [1, 2, 3, 4, 5, 6].map(makeItem),
+        nextCursors: {},
+        hasMore: true,
+        warnings: [],
+    });
+
+    assert.equal(store.get(session.token, 'chat:2'), null);
+    assert.ok(store.get(session.token, 'chat:1'));
+    assert.equal(getBotSearchPageItems(session).length, 5);
+
+    session.queuedIds.add('@demo:1');
+    const view = buildBotSearchPageView(session);
+    assert.match(view.message, /频道视频搜索：「航拍」/);
+    assert.match(view.message, /保存目录：4K素材/);
+    assert.match(view.message, /video_1\.mp4 \(10\.0 MB · 02:05\)/);
+    assert.equal(view.buttons.rows.length, 3);
+    assert.equal((view.buttons.rows[0].buttons[0] as any).text, '✅ 1');
+    assert.equal((view.buttons.rows[0].buttons[1] as any).text, '⬇ 2');
+    assert.equal((view.buttons.rows[1].buttons[1] as any).text, '📁 修改目录');
+
+    store.setPendingFolderInput('chat:1', session.token);
+    assert.equal(store.consumePendingFolderInput('chat:1')?.token, session.token);
+    assert.equal(store.consumePendingFolderInput('chat:1'), null);
+
+    // Append deduplicates existing items
+    const added = store.appendPage(session, [makeItem(6), makeItem(7)], {}, false, []);
+    assert.equal(added, 1);
+    assert.equal(session.items.length, 7);
+
+    // Expires after 15 minutes
+    now += 15 * 60_000;
+    assert.equal(store.get(session.token, 'chat:1'), null);
+});

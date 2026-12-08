@@ -91,6 +91,7 @@
     "favorites": "收藏",
     "tasks": "任务",
     "subscriptions": "订阅中心",
+    "channelSearch": "频道搜索",
     "collapse": "收起侧栏",
     "expand": "展开侧栏",
     "closeNavigation": "关闭导航菜单",
@@ -497,6 +498,41 @@
       "paused": "已暂停",
       "error": "需处理",
       "lastSync": "上次同步 {{time}}"
+    }
+  },
+  "channelSearch": {
+    "placeholder": "搜索所有已加入频道中的视频（文件名、消息文案）...",
+    "clearSearch": "清空关键词",
+    "accountAria": "搜索账号",
+    "allAccounts": "全部账号 ({{count}})",
+    "accountCooldown": " (冷却 {{seconds}}s)",
+    "searchButton": "搜索",
+    "allChannels": "全部频道 ({{count}})",
+    "viewTasks": "查看任务队列",
+    "selectAll": "全选当前结果",
+    "resultCount": "找到 {{count}} 条频道视频",
+    "noResults": "未在已加入频道中找到匹配「{{query}}」的视频。",
+    "selectVideoAria": "选择视频",
+    "queued": "已入队",
+    "download": "下载",
+    "loadMore": "加载更多结果",
+    "emptyTitle": "跨账号搜索所有已加入频道的视频",
+    "emptyDescription": "输入关键词搜出结果后，点击视频即可弹出确认框，自动生成保存目录和文件名，确认无误点下载即可（也可手动修改兜底）。",
+    "selectedCount": "已选 {{count}} 个视频",
+    "clearSelection": "清空",
+    "downloadSelected": "确认目录并下载",
+    "modalTitleSingle": "确认下载视频",
+    "modalTitleBatch": "确认批量下载（{{count}} 个视频）",
+    "folderLabel": "保存目录（已自动生成，可手动修改）",
+    "fileNameLabelSingle": "保存文件名（已自动生成，可手动修改）",
+    "fileNameLabelBatch": "保存文件名列表（已自动生成，可逐条修改）",
+    "cancel": "取消",
+    "confirmDownload": "确认下载",
+    "queuedNotice": "已将 {{count}} 个视频加入下载队列（保存目录：{{folder}}）。",
+    "errors": {
+      "searchFailed": "搜索失败",
+      "loadMoreFailed": "加载更多失败",
+      "queueFailed": "加入下载队列失败"
     }
   }
 }

@@ -8,6 +8,7 @@ export type AppRoute =
     | { kind: 'files'; category: FileCategory; folder: string | null; query: string; needsReplace: boolean }
     | { kind: 'tasks'; accountId: string | null; needsReplace: boolean }
     | { kind: 'subscriptions'; needsReplace: boolean }
+    | { kind: 'search'; needsReplace: boolean }
     | { kind: 'settings'; section: SettingsSectionId; needsReplace: boolean };
 
 const CATEGORY_PATHS: Record<FileCategory, string> = {
@@ -43,6 +44,7 @@ export function parseAppRoute(location: Pick<Location, 'pathname' | 'search'>): 
         return { kind: 'tasks', accountId: params.get('accountId'), needsReplace: false };
     }
     if (pathname === '/subscriptions') return { kind: 'subscriptions', needsReplace: false };
+    if (pathname === '/search') return { kind: 'search', needsReplace: false };
     if (pathname.startsWith('/settings/')) {
         const section = pathname.slice('/settings/'.length) as SettingsSectionId;
         if (SETTINGS_SECTIONS.has(section)) return { kind: 'settings', section, needsReplace: false };
@@ -61,6 +63,7 @@ export function appRouteHref(route: AppRoute): string {
     }
     if (route.kind === 'settings') return `/settings/${route.section}`;
     if (route.kind === 'subscriptions') return '/subscriptions';
+    if (route.kind === 'search') return '/search';
     const params = new URLSearchParams();
     if (route.folder) params.set('folder', route.folder);
     if (route.query) params.set('q', route.query);
@@ -73,6 +76,7 @@ export function routeForCategory(category: string, options: { folder?: string | 
     if (category === 'dashboard') return { kind: 'dashboard', needsReplace: false };
     if (category === 'tasks') return { kind: 'tasks', accountId: null, needsReplace: false };
     if (category === 'subscriptions') return { kind: 'subscriptions', needsReplace: false };
+    if (category === 'search') return { kind: 'search', needsReplace: false };
     if (category === 'settings') return routeForSettings('general');
     const safeCategory = Object.hasOwn(CATEGORY_PATHS, category) ? category as FileCategory : 'all';
     return filesRoute(safeCategory, options.folder ?? null, options.query ?? '');

@@ -1120,6 +1120,110 @@ class FileAPI {
         }
         return response.json();
     }
+
+    async getTelegramSearchAccounts(): Promise<{
+        accounts: Array<{
+            id: string;
+            label: string;
+            username: string | null;
+            healthState: string;
+            connected: boolean;
+            cooldownSeconds: number;
+        }>;
+    }> {
+        const response = await apiRequest(`${API_BASE}/api/search/telegram/accounts`, {
+            credentials: 'include',
+            headers: getHeaders(),
+        });
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            throw new Error(error.error || 'Failed to load Telegram search accounts');
+        }
+        return response.json();
+    }
+
+    async searchTelegramChannelVideos(params: {
+        query: string;
+        accountId?: string;
+        limit?: number;
+        cursors?: Record<string, {
+            offsetRate: number;
+            offsetPeerChannelId?: string;
+            offsetPeerAccessHash?: string;
+            offsetId: number;
+        }>;
+    }): Promise<{
+        query: string;
+        items: Array<{
+            id: string;
+            source: string;
+            channelId: string;
+            channelTitle: string;
+            channelUsername?: string;
+            messageId: number;
+            date: number;
+            fileName: string;
+            mimeType: string;
+            size: number;
+            duration?: number;
+            caption: string;
+            link: string;
+            accountId: string;
+            accountLabel: string;
+        }>;
+        nextCursors: Record<string, {
+            offsetRate: number;
+            offsetPeerChannelId?: string;
+            offsetPeerAccessHash?: string;
+            offsetId: number;
+        }>;
+        hasMore: boolean;
+        searchedAccountIds: string[];
+        warnings: Array<{
+            accountId: string;
+            accountLabel: string;
+            reason: 'cooldown' | 'expired' | 'busy' | 'offline' | 'error';
+            message: string;
+            cooldownSeconds?: number;
+        }>;
+    }> {
+        const response = await apiRequest(`${API_BASE}/api/search/telegram`, {
+            credentials: 'include',
+            method: 'POST',
+            headers: getHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify(params),
+        });
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            throw new Error(error.error || 'Failed to search Telegram channel videos');
+        }
+        return response.json();
+    }
+
+    async downloadTelegramSearchVideos(params: {
+        items: Array<{ source: string; messageId: number; accountId?: string; fileName?: string }>;
+        folderName?: string;
+        targetProvider?: string;
+        targetAccountId?: string | null;
+    }): Promise<{
+        jobs: Array<{ jobId: string; source: string; totalCount: number }>;
+        totalJobs: number;
+        totalItems: number;
+        folder: string;
+        errors: Array<{ source: string; error: string }>;
+    }> {
+        const response = await apiRequest(`${API_BASE}/api/search/telegram/download`, {
+            credentials: 'include',
+            method: 'POST',
+            headers: getHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify(params),
+        });
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            throw new Error(error.error || 'Failed to queue download');
+        }
+        return response.json();
+    }
 }
 
 export const fileApi = new FileAPI();

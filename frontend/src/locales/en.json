@@ -91,6 +91,7 @@
     "favorites": "Favorites",
     "tasks": "Tasks",
     "subscriptions": "Subscription center",
+    "channelSearch": "Channel search",
     "collapse": "Collapse sidebar",
     "expand": "Expand sidebar",
     "closeNavigation": "Close navigation menu",
@@ -497,6 +498,41 @@
       "paused": "Paused",
       "error": "Needs attention",
       "lastSync": "Last synced {{time}}"
+    }
+  },
+  "channelSearch": {
+    "placeholder": "Search videos across all joined channels...",
+    "clearSearch": "Clear search",
+    "accountAria": "Telegram account",
+    "allAccounts": "All accounts ({{count}})",
+    "accountCooldown": " (cooldown {{seconds}}s)",
+    "searchButton": "Search",
+    "allChannels": "All ({{count}})",
+    "viewTasks": "View tasks",
+    "selectAll": "Select all",
+    "resultCount": "{{count}} video result(s)",
+    "noResults": "No channel videos matched \"{{query}}\".",
+    "selectVideoAria": "Select video",
+    "queued": "Queued",
+    "download": "Download",
+    "loadMore": "Load more results",
+    "emptyTitle": "Search videos across all Telegram channels",
+    "emptyDescription": "Click any result to confirm its auto-generated folder and filename, edit if needed, and queue it to download.",
+    "selectedCount": "{{count}} selected",
+    "clearSelection": "Clear",
+    "downloadSelected": "Download selected...",
+    "modalTitleSingle": "Confirm video download",
+    "modalTitleBatch": "Confirm batch download ({{count}} videos)",
+    "folderLabel": "Save folder (auto-generated, editable)",
+    "fileNameLabelSingle": "Save filename (auto-generated, editable)",
+    "fileNameLabelBatch": "Save filenames (auto-generated, editable)",
+    "cancel": "Cancel",
+    "confirmDownload": "Confirm download",
+    "queuedNotice": "Queued {{count}} video(s) into \"{{folder}}\".",
+    "errors": {
+      "searchFailed": "Search failed",
+      "loadMoreFailed": "Failed to load more",
+      "queueFailed": "Failed to queue download"
     }
   }
 }

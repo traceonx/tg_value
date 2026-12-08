@@ -1021,16 +1021,16 @@ var init_contracts = __esm({
 });
 
 // src/utils/localPath.ts
-import fs6 from "fs";
-import path9 from "path";
+import fs4 from "fs";
+import path7 from "path";
 function isPathInside(baseDir, targetPath) {
-  const resolvedBase = path9.resolve(baseDir);
-  const resolvedTarget = path9.resolve(targetPath);
-  return resolvedTarget === resolvedBase || resolvedTarget.startsWith(resolvedBase + path9.sep);
+  const resolvedBase = path7.resolve(baseDir);
+  const resolvedTarget = path7.resolve(targetPath);
+  return resolvedTarget === resolvedBase || resolvedTarget.startsWith(resolvedBase + path7.sep);
 }
 function safeJoin(baseDir, ...segments) {
-  const resolvedBase = path9.resolve(baseDir);
-  const resolvedTarget = path9.resolve(resolvedBase, ...segments);
+  const resolvedBase = path7.resolve(baseDir);
+  const resolvedTarget = path7.resolve(resolvedBase, ...segments);
   if (!isPathInside(resolvedBase, resolvedTarget)) {
     throw new Error("Unsafe path outside storage directory");
   }
@@ -1042,8 +1042,8 @@ async function safeUnlink(filePath, baseDir) {
     console.warn(`Refusing to delete path outside storage directory: ${filePath}`);
     return false;
   }
-  if (!fs6.existsSync(filePath)) return false;
-  await fs6.promises.unlink(filePath);
+  if (!fs4.existsSync(filePath)) return false;
+  await fs4.promises.unlink(filePath);
   return true;
 }
 var init_localPath = __esm({
@@ -1053,8 +1053,8 @@ var init_localPath = __esm({
 });
 
 // src/services/storage/localStorageProvider.ts
-import fs7 from "node:fs";
-import path10 from "node:path";
+import fs5 from "node:fs";
+import path8 from "node:path";
 var LocalStorageProvider;
 var init_localStorageProvider = __esm({
   "src/services/storage/localStorageProvider.ts"() {
@@ -1065,28 +1065,28 @@ var init_localStorageProvider = __esm({
       name = "local";
       uploadDir;
       constructor(uploadDir = process.env.UPLOAD_DIR || "./data/uploads") {
-        this.uploadDir = path10.resolve(uploadDir);
-        if (!fs7.existsSync(this.uploadDir)) {
-          fs7.mkdirSync(this.uploadDir, { recursive: true });
+        this.uploadDir = path8.resolve(uploadDir);
+        if (!fs5.existsSync(this.uploadDir)) {
+          fs5.mkdirSync(this.uploadDir, { recursive: true });
         }
       }
       async probe() {
-        const stats = await fs7.promises.stat(this.uploadDir);
+        const stats = await fs5.promises.stat(this.uploadDir);
         if (!stats.isDirectory()) throw new StorageProbeError(this.name, "\u672C\u5730\u5B58\u50A8\u8DEF\u5F84\u4E0D\u662F\u76EE\u5F55");
-        await fs7.promises.access(this.uploadDir, fs7.constants.R_OK | fs7.constants.W_OK);
+        await fs5.promises.access(this.uploadDir, fs5.constants.R_OK | fs5.constants.W_OK);
       }
       async saveFile(tempPath, fileName, _mimeType, folder) {
         const destDir = folder ? safeJoin(this.uploadDir, folder) : this.uploadDir;
-        if (!fs7.existsSync(destDir)) {
-          fs7.mkdirSync(destDir, { recursive: true });
+        if (!fs5.existsSync(destDir)) {
+          fs5.mkdirSync(destDir, { recursive: true });
         }
         const destPath = safeJoin(destDir, fileName);
         try {
-          await fs7.promises.rename(tempPath, destPath);
+          await fs5.promises.rename(tempPath, destPath);
         } catch (error) {
           if (error.code === "EXDEV") {
-            await fs7.promises.copyFile(tempPath, destPath);
-            await fs7.promises.unlink(tempPath);
+            await fs5.promises.copyFile(tempPath, destPath);
+            await fs5.promises.unlink(tempPath);
           } else {
             throw error;
           }
@@ -1094,19 +1094,19 @@ var init_localStorageProvider = __esm({
         return destPath;
       }
       async getFileStream(storedPath) {
-        const safePath = safeJoin(this.uploadDir, path10.relative(this.uploadDir, storedPath));
-        if (safePath !== path10.resolve(storedPath)) {
+        const safePath = safeJoin(this.uploadDir, path8.relative(this.uploadDir, storedPath));
+        if (safePath !== path8.resolve(storedPath)) {
           throw new Error("Unsafe local file path");
         }
-        if (!fs7.existsSync(safePath)) {
+        if (!fs5.existsSync(safePath)) {
           throw new Error(`File not found: ${safePath}`);
         }
-        return fs7.createReadStream(safePath);
+        return fs5.createReadStream(safePath);
       }
       async getFileSize(storedPath) {
-        const safePath = safeJoin(this.uploadDir, path10.relative(this.uploadDir, storedPath));
-        if (safePath !== path10.resolve(storedPath)) throw new Error("Unsafe local file path");
-        const stat = await fs7.promises.stat(safePath);
+        const safePath = safeJoin(this.uploadDir, path8.relative(this.uploadDir, storedPath));
+        if (safePath !== path8.resolve(storedPath)) throw new Error("Unsafe local file path");
+        const stat = await fs5.promises.stat(safePath);
         if (!stat.isFile()) throw new Error("Stored path is not a file");
         return stat.size;
       }
@@ -1114,12 +1114,12 @@ var init_localStorageProvider = __esm({
         return "";
       }
       async deleteFile(storedPath) {
-        const safePath = safeJoin(this.uploadDir, path10.relative(this.uploadDir, storedPath));
-        if (safePath !== path10.resolve(storedPath)) {
+        const safePath = safeJoin(this.uploadDir, path8.relative(this.uploadDir, storedPath));
+        if (safePath !== path8.resolve(storedPath)) {
           throw new Error("Unsafe local file path");
         }
-        if (fs7.existsSync(safePath)) {
-          await fs7.promises.unlink(safePath);
+        if (fs5.existsSync(safePath)) {
+          await fs5.promises.unlink(safePath);
         }
       }
       async createShareLink(storedPath, password, expiration) {
@@ -1570,23 +1570,23 @@ var init_networkSecurity = __esm({
 });
 
 // src/services/openListStorage.ts
-import fs8 from "node:fs";
+import fs6 from "node:fs";
 import os from "node:os";
-import crypto10 from "node:crypto";
-import path11 from "node:path";
+import crypto8 from "node:crypto";
+import path9 from "node:path";
 import { Readable } from "node:stream";
 function normalizeAddress(value) {
   return value.trim().replace(/\/+$/g, "");
 }
 function normalizeRoot(value) {
-  const normalized = path11.posix.normalize(`/${String(value || "/").replace(/\\/g, "/")}`);
+  const normalized = path9.posix.normalize(`/${String(value || "/").replace(/\\/g, "/")}`);
   return normalized === "." ? "/" : normalized;
 }
 function joinRemotePath(root, folder, name) {
   const segments = [root];
   if (folder) segments.push(String(folder).replace(/\\/g, "/"));
   if (name) segments.push(name);
-  return path11.posix.join(...segments);
+  return path9.posix.join(...segments);
 }
 function encodeFilePath(value) {
   return encodeURIComponent(value);
@@ -1795,10 +1795,10 @@ var init_openListStorage = __esm({
         const originalUploadTimeout = this.uploadTimeoutMs;
         this.requestTimeoutMs = Math.min(originalRequestTimeout, timeoutMs2);
         this.uploadTimeoutMs = Math.min(originalUploadTimeout, timeoutMs2);
-        const markerName = `.tgvault-probe-${crypto10.randomUUID()}.txt`;
-        const tempPath = path11.join(os.tmpdir(), markerName);
+        const markerName = `.tgvault-probe-${crypto8.randomUUID()}.txt`;
+        const tempPath = path9.join(os.tmpdir(), markerName);
         const expected = Buffer.from(`tg-vault-openlist-probe:${markerName}`, "utf8");
-        await fs8.promises.writeFile(tempPath, expected, { flag: "wx" });
+        await fs6.promises.writeFile(tempPath, expected, { flag: "wx" });
         let storedPath = null;
         try {
           storedPath = await this.saveFile(tempPath, markerName, "text/plain");
@@ -1809,7 +1809,7 @@ var init_openListStorage = __esm({
         } finally {
           try {
             if (storedPath) await this.deleteFile(storedPath).catch(() => void 0);
-            await fs8.promises.rm(tempPath, { force: true });
+            await fs6.promises.rm(tempPath, { force: true });
           } finally {
             this.requestTimeoutMs = originalRequestTimeout;
             this.uploadTimeoutMs = originalUploadTimeout;
@@ -1817,13 +1817,13 @@ var init_openListStorage = __esm({
         }
       }
       async saveFile(tempPath, fileName, mimeType, folder) {
-        const stats = await fs8.promises.stat(tempPath);
+        const stats = await fs6.promises.stat(tempPath);
         const remoteDirectory = joinRemotePath(this.rootPath, folder);
         const storedPath = joinRemotePath(remoteDirectory, null, fileName);
         await this.ensureDirectory(remoteDirectory);
         const uploadOnce = async () => {
           const token = await this.getToken();
-          const body = Readable.toWeb(fs8.createReadStream(tempPath));
+          const body = Readable.toWeb(fs6.createReadStream(tempPath));
           const response = await this.fetchWithTimeout("/api/fs/put", {
             method: "PUT",
             headers: {
@@ -1905,7 +1905,7 @@ var init_openListStorage = __esm({
         await this.api("/api/fs/remove", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ dir: path11.posix.dirname(normalized), names: [path11.posix.basename(normalized)] })
+          body: JSON.stringify({ dir: path9.posix.dirname(normalized), names: [path9.posix.basename(normalized)] })
         });
       }
     };
@@ -1927,7 +1927,7 @@ __export(storage_exports, {
   isStorageQuotaCooldownError: () => isStorageQuotaCooldownError,
   storageManager: () => storageManager
 });
-import fs9 from "fs";
+import fs7 from "fs";
 import axios from "axios";
 import OSS from "ali-oss";
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, HeadObjectCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
@@ -2143,11 +2143,11 @@ var init_storage = __esm({
       async saveFile(tempPath, fileName, mimeType, folder) {
         try {
           const objectKey = folder ? `${folder}/${fileName}` : fileName;
-          const stats = await fs9.promises.stat(tempPath);
+          const stats = await fs7.promises.stat(tempPath);
           const command = new PutObjectCommand({
             Bucket: this.bucket,
             Key: objectKey,
-            Body: fs9.createReadStream(tempPath),
+            Body: fs7.createReadStream(tempPath),
             ContentType: mimeType,
             ContentLength: stats.size
           });
@@ -2280,7 +2280,7 @@ var init_storage = __esm({
             );
           }
           await this.withRequestTimeout(
-            (signal) => this.client.putFileContents(`/${remotePath}`, fs9.createReadStream(tempPath), { signal }),
+            (signal) => this.client.putFileContents(`/${remotePath}`, fs7.createReadStream(tempPath), { signal }),
             "WebDAV upload",
             this.uploadTimeoutMs
           );
@@ -2507,7 +2507,7 @@ var init_storage = __esm({
        */
       async saveFile(tempPath, fileName, mimeType, folder) {
         const token = await this.getAccessToken();
-        const stats = await fs9.promises.stat(tempPath);
+        const stats = await fs7.promises.stat(tempPath);
         const fileSize = stats.size;
         console.log(`[OneDrive] Uploading file: ${fileName}, size: ${fileSize} bytes, type: ${mimeType}`);
         const uploadFolder = await this.ensureFolderExists(token, folder);
@@ -2515,7 +2515,7 @@ var init_storage = __esm({
         try {
           if (fileSize < 4 * 1024 * 1024) {
             console.log("[OneDrive] Using simple upload for small file");
-            const fileBuffer = await fs9.promises.readFile(tempPath);
+            const fileBuffer = await fs7.promises.readFile(tempPath);
             const response = await axios.put(
               `https://graph.microsoft.com/v1.0/me/drive/root:/${this.encodeOneDrivePath(targetPath)}:/content`,
               fileBuffer,
@@ -2555,7 +2555,7 @@ var init_storage = __esm({
             const CHUNK_SIZE = 320 * 1024 * 10;
             let uploadedBytes = 0;
             let lastResponse = null;
-            const fd = await fs9.promises.open(tempPath, "r");
+            const fd = await fs7.promises.open(tempPath, "r");
             try {
               while (uploadedBytes < fileSize) {
                 const chunkSize = Math.min(CHUNK_SIZE, fileSize - uploadedBytes);
@@ -2929,7 +2929,7 @@ var init_storage = __esm({
         };
         const media = {
           mimeType,
-          body: fs9.createReadStream(tempPath)
+          body: fs7.createReadStream(tempPath)
         };
         try {
           const file = await this.drive.files.create(this.withSharedDriveSupport({
@@ -3780,7 +3780,7 @@ import { UAParser } from "ua-parser-js";
 import axios2 from "axios";
 
 // src/services/telegramBot.ts
-import { TelegramClient as TelegramClient7, Api as Api16 } from "telegram";
+import { TelegramClient as TelegramClient7, Api as Api18 } from "telegram";
 
 // src/services/telegramAccountSafety.ts
 function telegramAccountStopReason(error) {
@@ -8282,8 +8282,13 @@ import { randomUUID as randomUUID2 } from "node:crypto";
 var TTL = 10 * 6e4;
 async function runTelegramLinkFolderChoice(store, token, scope, reuse, effects) {
   const choice = store.consume(token, scope, reuse);
-  await effects.answer(Boolean(choice)).catch(effects.feedbackError);
-  if (!choice) return false;
+  if (!choice) {
+    const resolved = store.resolvedFolder(token, scope);
+    await effects.answer(Boolean(resolved), resolved ?? void 0).catch(effects.feedbackError);
+    if (resolved) await effects.update(resolved).catch(effects.feedbackError);
+    return false;
+  }
+  await effects.answer(true, choice.link.folderName).catch(effects.feedbackError);
   await effects.update(choice.link.folderName).catch(effects.feedbackError);
   await effects.download(choice.context, choice.link);
   return true;
@@ -8295,10 +8300,15 @@ var TelegramLinkFolderChoices = class {
   now;
   recent = /* @__PURE__ */ new Map();
   pending = /* @__PURE__ */ new Map();
-  prepare(scope, link, context) {
-    const now = this.now();
+  resolved = /* @__PURE__ */ new Map();
+  prune(now) {
     for (const [key, row] of this.recent) if (now - row.at >= TTL) this.recent.delete(key);
     for (const [key, row] of this.pending) if (row.expires <= now) this.pending.delete(key);
+    for (const [key, row] of this.resolved) if (row.expires <= now) this.resolved.delete(key);
+  }
+  prepare(scope, link, context) {
+    const now = this.now();
+    this.prune(now);
     if (link.folderName) {
       this.recent.set(scope, { folder: telegramMessageLinkFolderName(link), at: now });
       return null;
@@ -8311,22 +8321,1282 @@ var TelegramLinkFolderChoices = class {
     return { token, folder: recent.folder, dateFolder };
   }
   consume(token, scope, reuse) {
+    const now = this.now();
+    this.prune(now);
     const pending = this.pending.get(token);
     if (!pending || pending.scope !== scope) return null;
     this.pending.delete(token);
-    if (pending.expires <= this.now()) return null;
-    return { context: pending.context, link: { ...pending.link, folderName: reuse ? pending.folder : pending.dateFolder } };
+    if (pending.expires <= now) return null;
+    const folderName = reuse ? pending.folder : pending.dateFolder;
+    this.resolved.set(token, { scope, folder: folderName, expires: now + TTL });
+    return { context: pending.context, link: { ...pending.link, folderName } };
+  }
+  resolvedFolder(token, scope) {
+    const now = this.now();
+    this.prune(now);
+    const resolved = this.resolved.get(token);
+    if (!resolved || resolved.scope !== scope || resolved.expires <= now) return null;
+    return resolved.folder;
+  }
+  recentFolder(scope) {
+    const now = this.now();
+    this.prune(now);
+    return this.recent.get(scope)?.folder ?? null;
+  }
+  rememberFolder(scope, folder) {
+    const now = this.now();
+    this.prune(now);
+    const normalized = folder.trim();
+    if (normalized) this.recent.set(scope, { folder: normalized, at: now });
   }
 };
 
-// src/services/telegramCommands.ts
+// src/services/telegramGlobalSearch.ts
+import bigInt from "big-integer";
+import { Api as Api5 } from "telegram";
+var DEFAULT_LIMIT = 20;
+var MAX_LIMIT = 50;
+var VIDEO_EXT_PATTERN = /\.(mp4|mkv|mov|webm|avi|m4v|flv|ts|m2ts|wmv|mpeg|mpg|3gp)$/i;
+function formatAccountLabel(account) {
+  if (account.displayName?.trim()) return account.displayName.trim();
+  if (account.username?.trim()) return `@${account.username.trim().replace(/^@/, "")}`;
+  return account.id.slice(0, 8);
+}
+function getPeerChannelId(peer) {
+  if (!peer) return null;
+  const raw = peer.channelId ?? peer.channel_id;
+  if (raw === void 0 || raw === null) return null;
+  const id = String(raw).trim();
+  return /^\d+$/.test(id) ? id : null;
+}
+function extractVideoDuration(message) {
+  const doc = message?.document || message?.video || message?.media?.document;
+  const attrs = Array.isArray(doc?.attributes) ? doc.attributes : [];
+  const videoAttr = attrs.find((attr) => attr?.className === "DocumentAttributeVideo");
+  const duration = Number(videoAttr?.duration);
+  return Number.isFinite(duration) && duration > 0 ? Math.round(duration) : void 0;
+}
+function isAnimatedGif(message) {
+  const doc = message?.document || message?.video || message?.media?.document;
+  const attrs = Array.isArray(doc?.attributes) ? doc.attributes : [];
+  return attrs.some((attr) => attr?.className === "DocumentAttributeAnimated");
+}
+function isSearchableChannelVideoMessage(message) {
+  if (!message || !message.media || message.sticker || isAnimatedGif(message)) return false;
+  const fileInfo = extractFileInfo(message);
+  if (!fileInfo) return false;
+  if (fileInfo.mimeType.toLowerCase().startsWith("video/")) return true;
+  if (VIDEO_EXT_PATTERN.test(fileInfo.fileName)) return true;
+  const doc = message?.document || message?.video || message?.media?.document;
+  const attrs = Array.isArray(doc?.attributes) ? doc.attributes : [];
+  return attrs.some((attr) => attr?.className === "DocumentAttributeVideo");
+}
+function buildOffsetPeer(cursor) {
+  if (cursor?.offsetPeerChannelId && /^\d+$/.test(cursor.offsetPeerChannelId)) {
+    const accessHash = cursor.offsetPeerAccessHash && /^-?\d+$/.test(cursor.offsetPeerAccessHash) ? bigInt(cursor.offsetPeerAccessHash) : bigInt.zero;
+    return new Api5.InputPeerChannel({
+      channelId: bigInt(cursor.offsetPeerChannelId),
+      accessHash
+    });
+  }
+  return new Api5.InputPeerEmpty();
+}
+async function searchTelegramChannelVideosWithDeps(request, deps) {
+  const query2 = String(request.query || "").trim();
+  const limit = Math.max(1, Math.min(MAX_LIMIT, Math.floor(Number(request.limit) || DEFAULT_LIMIT)));
+  const now = deps.now ?? Date.now;
+  const cursors = request.cursors || {};
+  const requestedAccountId = request.accountId?.trim() || void 0;
+  if (!query2) {
+    return { query: "", items: [], nextCursors: {}, hasMore: false, searchedAccountIds: [], warnings: [] };
+  }
+  const enabledAccounts = await deps.listEnabledAccounts();
+  const targetAccounts = requestedAccountId ? enabledAccounts.filter((account) => account.id === requestedAccountId) : enabledAccounts;
+  const deduped = /* @__PURE__ */ new Map();
+  const nextCursors = {};
+  const searchedAccountIds = [];
+  const warnings = [];
+  for (const account of targetAccounts) {
+    const accountLabel = formatAccountLabel(account);
+    if (request.cursors && !cursors[account.id]) {
+      continue;
+    }
+    if (account.healthState === "session_expired") {
+      warnings.push({
+        accountId: account.id,
+        accountLabel,
+        reason: "expired",
+        message: "\u8D26\u53F7\u4F1A\u8BDD\u5DF2\u5931\u6548\uFF0C\u5DF2\u8DF3\u8FC7"
+      });
+      continue;
+    }
+    const cooldownUntilMs = account.cooldownUntil ? new Date(account.cooldownUntil).getTime() : 0;
+    if (cooldownUntilMs > now()) {
+      const cooldownSeconds = Math.max(1, Math.ceil((cooldownUntilMs - now()) / 1e3));
+      warnings.push({
+        accountId: account.id,
+        accountLabel,
+        reason: "cooldown",
+        cooldownSeconds,
+        message: `\u8D26\u53F7\u51B7\u5374\u4E2D\uFF08\u5269\u4F59 ${cooldownSeconds} \u79D2\uFF09\uFF0C\u5DF2\u81EA\u52A8\u8DF3\u8FC7`
+      });
+      continue;
+    }
+    const leased = deps.acquireAccount(account.id);
+    if (!leased) {
+      warnings.push({
+        accountId: account.id,
+        accountLabel,
+        reason: "busy",
+        message: "\u8D26\u53F7\u672A\u8FDE\u63A5\u6216\u5F53\u524D\u8FDE\u63A5\u5DF2\u6EE1\uFF0C\u5DF2\u8DF3\u8FC7"
+      });
+      continue;
+    }
+    try {
+      const cursor = cursors[account.id];
+      const response = await leased.client.invoke(new Api5.messages.SearchGlobal({
+        broadcastsOnly: true,
+        q: query2,
+        filter: new Api5.InputMessagesFilterVideo(),
+        minDate: 0,
+        maxDate: 0,
+        offsetRate: cursor?.offsetRate || 0,
+        offsetPeer: buildOffsetPeer(cursor),
+        offsetId: cursor?.offsetId || 0,
+        limit
+      }));
+      searchedAccountIds.push(account.id);
+      const rawMessages = Array.isArray(response?.messages) ? response.messages : [];
+      const chats = /* @__PURE__ */ new Map();
+      for (const chat of Array.isArray(response?.chats) ? response.chats : []) {
+        if (chat?.id !== void 0 && chat?.id !== null) {
+          chats.set(String(chat.id), chat);
+        }
+      }
+      let lastChannelMessage = null;
+      for (const message of rawMessages) {
+        if (!message || typeof message.id !== "number" || message.id <= 0) continue;
+        const channelId = getPeerChannelId(message.peerId);
+        if (!channelId) continue;
+        const chat = chats.get(channelId);
+        if (chat && chat.broadcast === false) continue;
+        const accessHash = chat?.accessHash !== void 0 && chat?.accessHash !== null ? String(chat.accessHash) : void 0;
+        lastChannelMessage = {
+          channelId,
+          accessHash,
+          messageId: message.id,
+          date: Number(message.date) || 0
+        };
+        if (!isSearchableChannelVideoMessage(message)) continue;
+        const fileInfo = extractFileInfo(message);
+        if (!fileInfo) continue;
+        const username = typeof chat?.username === "string" && chat.username.trim() ? chat.username.trim().replace(/^@/, "") : void 0;
+        const source = username ? `@${username}` : `-100${channelId}`;
+        const key = `${source.toLowerCase()}:${message.id}`;
+        if (deduped.has(key)) continue;
+        const channelTitle = String(chat?.title || (username ? `@${username}` : `Channel ${channelId}`));
+        const link = username ? `https://t.me/${username}/${message.id}` : `https://t.me/c/${channelId}/${message.id}`;
+        deduped.set(key, {
+          id: `${source}:${message.id}`,
+          source,
+          channelId,
+          channelTitle,
+          ...username ? { channelUsername: username } : {},
+          messageId: message.id,
+          date: Number(message.date) || 0,
+          fileName: fileInfo.fileName,
+          mimeType: fileInfo.mimeType,
+          size: getEstimatedFileSize(message),
+          duration: extractVideoDuration(message),
+          caption: String(message.message || "").trim().slice(0, 300),
+          link,
+          accountId: account.id,
+          accountLabel
+        });
+      }
+      if (rawMessages.length >= limit && lastChannelMessage) {
+        const nextRate = Number(response?.nextRate);
+        nextCursors[account.id] = {
+          offsetRate: Number.isFinite(nextRate) && nextRate > 0 ? nextRate : lastChannelMessage.date,
+          offsetPeerChannelId: lastChannelMessage.channelId,
+          offsetPeerAccessHash: lastChannelMessage.accessHash,
+          offsetId: lastChannelMessage.messageId
+        };
+      }
+    } catch (error) {
+      await deps.stopAccountForError(account.id, error).catch(() => void 0);
+      const stop = telegramAccountStopReason(error);
+      if (stop?.kind === "cooldown") {
+        warnings.push({
+          accountId: account.id,
+          accountLabel,
+          reason: "cooldown",
+          cooldownSeconds: stop.seconds,
+          message: `\u89E6\u53D1 Telegram \u9650\u6D41\uFF0C\u5DF2\u8FDB\u5165\u51B7\u5374\uFF08${stop.seconds} \u79D2\uFF09`
+        });
+      } else if (stop?.kind === "expired") {
+        warnings.push({
+          accountId: account.id,
+          accountLabel,
+          reason: "expired",
+          message: "\u8D26\u53F7\u6388\u6743\u5DF2\u5931\u6548\uFF0C\u9700\u8981\u91CD\u65B0\u767B\u5F55"
+        });
+      } else {
+        warnings.push({
+          accountId: account.id,
+          accountLabel,
+          reason: "error",
+          message: error instanceof Error ? error.message : String(error)
+        });
+      }
+    } finally {
+      leased.release();
+    }
+  }
+  const items = [...deduped.values()].sort((left, right) => right.date - left.date || right.messageId - left.messageId);
+  return {
+    query: query2,
+    items,
+    nextCursors,
+    hasMore: Object.keys(nextCursors).length > 0,
+    searchedAccountIds,
+    warnings
+  };
+}
+async function searchTelegramChannelVideos(request) {
+  return searchTelegramChannelVideosWithDeps(request, {
+    listEnabledAccounts: () => telegramAccountRepository.listEnabledAccounts(),
+    acquireAccount: (accountId) => telegramUserClientPool.acquireAccount(accountId),
+    stopAccountForError: (accountId, error) => stopTelegramAccountForError(accountId, error)
+  });
+}
+
+// src/services/telegramBotSearch.ts
+import { randomUUID as randomUUID3 } from "node:crypto";
+import { Api as Api6 } from "telegram";
+var BOT_SEARCH_PAGE_SIZE = 5;
+var SESSION_TTL_MS = 15 * 6e4;
+var TelegramBotSearchSessions = class {
+  constructor(now = Date.now) {
+    this.now = now;
+  }
+  now;
+  sessions = /* @__PURE__ */ new Map();
+  pendingFolderInputs = /* @__PURE__ */ new Map();
+  prune(now) {
+    for (const [token, session] of this.sessions) {
+      if (session.expiresAt <= now) this.sessions.delete(token);
+    }
+    for (const [scope, pending] of this.pendingFolderInputs) {
+      if (pending.expiresAt <= now || !this.sessions.has(pending.token)) {
+        this.pendingFolderInputs.delete(scope);
+      }
+    }
+  }
+  create(input) {
+    const now = this.now();
+    this.prune(now);
+    const token = randomUUID3().replaceAll("-", "").slice(0, 16);
+    const session = {
+      token,
+      scope: input.scope,
+      query: input.query,
+      folder: input.folder,
+      items: [...input.items],
+      nextCursors: { ...input.nextCursors },
+      hasMore: input.hasMore,
+      warnings: [...input.warnings],
+      page: 0,
+      queuedIds: /* @__PURE__ */ new Set(),
+      expiresAt: now + SESSION_TTL_MS
+    };
+    this.sessions.set(token, session);
+    return session;
+  }
+  get(token, scope) {
+    const now = this.now();
+    this.prune(now);
+    const session = this.sessions.get(token);
+    if (!session || session.scope !== scope || session.expiresAt <= now) return null;
+    session.expiresAt = now + SESSION_TTL_MS;
+    return session;
+  }
+  setPendingFolderInput(scope, token) {
+    const now = this.now();
+    this.prune(now);
+    this.pendingFolderInputs.set(scope, { token, expiresAt: now + SESSION_TTL_MS });
+  }
+  consumePendingFolderInput(scope) {
+    const now = this.now();
+    this.prune(now);
+    const pending = this.pendingFolderInputs.get(scope);
+    if (!pending) return null;
+    this.pendingFolderInputs.delete(scope);
+    return this.get(pending.token, scope);
+  }
+  clearPendingFolderInput(scope) {
+    this.pendingFolderInputs.delete(scope);
+  }
+  appendPage(session, items, nextCursors, hasMore, warnings) {
+    const seen = new Set(session.items.map((item) => item.id.toLowerCase()));
+    let added = 0;
+    for (const item of items) {
+      const key = item.id.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      session.items.push(item);
+      added++;
+    }
+    session.nextCursors = { ...nextCursors };
+    session.hasMore = hasMore;
+    session.warnings = [...warnings];
+    session.expiresAt = this.now() + SESSION_TTL_MS;
+    return added;
+  }
+};
+function formatBotSearchBytes(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "";
+  if (bytes >= 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${bytes} B`;
+}
+function formatBotSearchDuration(seconds) {
+  if (!seconds || !Number.isFinite(seconds) || seconds <= 0) return "";
+  const total = Math.round(seconds);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor(total % 3600 / 60);
+  const s = total % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+function getBotSearchPageItems(session) {
+  const start = session.page * BOT_SEARCH_PAGE_SIZE;
+  return session.items.slice(start, start + BOT_SEARCH_PAGE_SIZE);
+}
+function buildBotSearchPageView(session, locale = DEFAULT_LOCALE) {
+  const isEn = locale === "en";
+  const totalPages = Math.max(1, Math.ceil(session.items.length / BOT_SEARCH_PAGE_SIZE));
+  const page = Math.max(0, Math.min(session.page, totalPages - 1));
+  session.page = page;
+  const slice = getBotSearchPageItems(session);
+  const header = isEn ? `\u{1F50E} Channel video search: "${session.query}" (Page ${page + 1}/${totalPages}${session.hasMore ? "+" : ""})` : `\u{1F50E} \u9891\u9053\u89C6\u9891\u641C\u7D22\uFF1A\u300C${session.query}\u300D\uFF08\u7B2C ${page + 1}/${totalPages}${session.hasMore ? "+" : ""} \u9875\uFF09`;
+  const folderLine = isEn ? `\u{1F4C1} Save folder: ${session.folder}` : `\u{1F4C1} \u4FDD\u5B58\u76EE\u5F55\uFF1A${session.folder}`;
+  const lines = [header, folderLine, ""];
+  if (slice.length === 0) {
+    lines.push(isEn ? "No matching channel videos found." : "\u672A\u5728\u5DF2\u52A0\u5165\u7684\u9891\u9053\u4E2D\u627E\u5230\u5339\u914D\u89C6\u9891\u3002");
+  } else {
+    slice.forEach((item, index) => {
+      const meta = [formatBotSearchBytes(item.size), formatBotSearchDuration(item.duration)].filter(Boolean).join(" \xB7 ");
+      const snippet = item.caption ? item.caption.replace(/\s+/g, " ").slice(0, 72) : "";
+      lines.push(`${index + 1}. ${item.fileName}${meta ? ` (${meta})` : ""}`);
+      lines.push(`   \u{1F4E2} ${item.channelTitle} \xB7 ${item.link}`);
+      if (snippet) lines.push(`   ${snippet}`);
+    });
+  }
+  if (session.warnings.length > 0) {
+    lines.push("");
+    const warnText = session.warnings.map((w) => `${w.accountLabel}: ${w.message}`).join("\uFF1B");
+    lines.push(isEn ? `\u26A0\uFE0F ${warnText}` : `\u26A0\uFE0F ${warnText}`);
+  }
+  const rows = [];
+  if (slice.length > 0) {
+    rows.push(new Api6.KeyboardButtonRow({
+      buttons: slice.map((item, index) => {
+        const done = session.queuedIds.has(item.id);
+        return new Api6.KeyboardButtonCallback({
+          text: done ? `\u2705 ${index + 1}` : `\u2B07 ${index + 1}`,
+          data: Buffer.from(`gsearch_${session.token}_dl_${index}`)
+        });
+      })
+    }));
+    rows.push(new Api6.KeyboardButtonRow({
+      buttons: [
+        new Api6.KeyboardButtonCallback({
+          text: isEn ? `\u{1F4E6} Download page (${slice.length})` : `\u{1F4E6} \u4E0B\u8F7D\u672C\u9875\u5168\u90E8 (${slice.length})`,
+          data: Buffer.from(`gsearch_${session.token}_all`)
+        }),
+        new Api6.KeyboardButtonCallback({
+          text: isEn ? "\u{1F4C1} Change folder" : "\u{1F4C1} \u4FEE\u6539\u76EE\u5F55",
+          data: Buffer.from(`gsearch_${session.token}_folder`)
+        })
+      ]
+    }));
+  }
+  const navButtons = [];
+  if (page > 0) {
+    navButtons.push(new Api6.KeyboardButtonCallback({
+      text: isEn ? "\u2B05 Prev" : "\u2B05 \u4E0A\u4E00\u9875",
+      data: Buffer.from(`gsearch_${session.token}_prev`)
+    }));
+  }
+  if (page + 1 < totalPages || session.hasMore) {
+    navButtons.push(new Api6.KeyboardButtonCallback({
+      text: isEn ? "Next \u27A1" : "\u4E0B\u4E00\u9875 \u27A1",
+      data: Buffer.from(`gsearch_${session.token}_next`)
+    }));
+  }
+  if (navButtons.length > 0) {
+    rows.push(new Api6.KeyboardButtonRow({ buttons: navButtons }));
+  }
+  return {
+    message: lines.join("\n"),
+    buttons: new Api6.ReplyInlineMarkup({ rows })
+  };
+}
+
+// src/services/telegramDateRange.ts
+var DAY_MS = 24 * 60 * 60 * 1e3;
+var TELEGRAM_DATE_RANGE_WARNING_DAYS = Math.max(
+  1,
+  Number.parseInt(process.env.TELEGRAM_DATE_RANGE_WARNING_DAYS || "31", 10) || 31
+);
+function parseDateOnlyStrict(value, endOfDay = false) {
+  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) throw new Error("\u65E5\u671F\u683C\u5F0F\u5FC5\u987B\u662F YYYY-MM-DD");
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(
+    year,
+    month - 1,
+    day,
+    endOfDay ? 23 : 0,
+    endOfDay ? 59 : 0,
+    endOfDay ? 59 : 0,
+    endOfDay ? 999 : 0
+  ));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+    throw new Error("\u8BF7\u8F93\u5165\u6709\u6548\u65E5\u671F\uFF08YYYY-MM-DD\uFF09");
+  }
+  return date;
+}
+function parseTelegramDateRange(startDateText, endDateText, options = {}) {
+  const startDate = parseDateOnlyStrict(startDateText);
+  const endDate = parseDateOnlyStrict(endDateText, true);
+  if (startDate > endDate) throw new Error("\u5F00\u59CB\u65E5\u671F\u4E0D\u80FD\u665A\u4E8E\u7ED3\u675F\u65E5\u671F");
+  const endStartOfDay = Date.UTC(endDate.getUTCFullYear(), endDate.getUTCMonth(), endDate.getUTCDate());
+  const dayCount = Math.floor((endStartOfDay - startDate.getTime()) / DAY_MS) + 1;
+  if (dayCount < 1) throw new Error("\u65E5\u671F\u8303\u56F4\u4E0D\u80FD\u4E3A\u7A7A");
+  const threshold = options.warningThresholdDays ?? TELEGRAM_DATE_RANGE_WARNING_DAYS;
+  return {
+    startDate,
+    endDate,
+    dayCount,
+    requiresLargeRangeConfirmation: dayCount > threshold
+  };
+}
+function telegramHistoryOffset(endDateIso, offsetId) {
+  if (offsetId !== 0) return {};
+  const end = new Date(endDateIso).getTime();
+  if (!Number.isFinite(end)) throw new Error("\u65E0\u6548\u7684\u4E0B\u8F7D\u7ED3\u675F\u65E5\u671F");
+  return { offsetDate: Math.floor(end / 1e3) + 1 };
+}
+
+// src/services/telegramChannelJobs.ts
 init_db();
-import { Api as Api13 } from "telegram";
-import { getPeerId as getPeerId2 } from "telegram/Utils.js";
-import checkDiskSpaceModule from "check-disk-space";
-import os2 from "os";
-import fs13 from "fs";
-import path20 from "path";
+init_storage();
+import { Api as Api12 } from "telegram";
+import crypto17 from "node:crypto";
+import { getPeerId } from "telegram/Utils.js";
+
+// src/services/telegramChannelJobAdmission.ts
+function resolveChannelJobTargetSnapshot(explicitTarget, getActiveTarget) {
+  return explicitTarget ?? getActiveTarget();
+}
+
+// src/services/telegramChannelJobs.ts
+init_storageCooldown();
+
+// src/services/telegramUserClient.ts
+import fs8 from "node:fs";
+import path10 from "node:path";
+import { Api as Api7, TelegramClient as TelegramClient3 } from "telegram";
+
+// src/services/telegramUserWebLogin.ts
+import crypto9 from "node:crypto";
+var TelegramUserLoginFlowError2 = class extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+    this.name = "TelegramUserLoginFlowError";
+  }
+  code;
+};
+function telegramErrorName2(error) {
+  if (!error || typeof error !== "object") return "";
+  return String(error.errorMessage || error.message || "");
+}
+function normalizeAccount2(me) {
+  const displayName = [me.firstName, me.lastName].filter(Boolean).join(" ").trim();
+  return { userId: String(me.id ?? ""), username: me.username || null, displayName: displayName || null };
+}
+var TelegramUserWebLoginFlows = class {
+  constructor(deps) {
+    this.deps = deps;
+    this.now = deps.now || Date.now;
+    this.ttlMs = deps.ttlMs ?? 5 * 6e4;
+    this.maxErrors = deps.maxErrors ?? 3;
+  }
+  deps;
+  flows = /* @__PURE__ */ new Map();
+  ttlMs;
+  maxErrors;
+  now;
+  async start(owner, rawPhone) {
+    const phone = String(rawPhone || "").replace(/[\s()-]/g, "");
+    if (!/^\+[1-9]\d{6,14}$/.test(phone)) throw new TelegramUserLoginFlowError2("INVALID_PHONE", "\u8BF7\u8F93\u5165\u542B\u56FD\u5BB6\u533A\u53F7\u7684\u6709\u6548\u624B\u673A\u53F7");
+    await this.removeOwnerFlows(owner);
+    const credentials = await this.deps.credentials();
+    if (!credentials?.apiId || !credentials.apiHash) throw new TelegramUserLoginFlowError2("API_NOT_CONFIGURED", "\u8BF7\u5148\u914D\u7F6E\u6709\u6548\u7684 Telegram API ID \u548C API Hash");
+    const client2 = this.deps.createClient(credentials);
+    try {
+      await client2.connect();
+      const sent = await client2.sendCode(credentials, phone);
+      const flowId = crypto9.randomBytes(24).toString("base64url");
+      const expiresAt = this.now() + this.ttlMs;
+      this.flows.set(flowId, { id: flowId, owner, phone, phoneCodeHash: sent.phoneCodeHash, expiresAt, errors: 0, step: "code", client: client2, credentials });
+      return { flowId, delivery: sent.isCodeViaApp ? "app" : "sms", expiresAt: new Date(expiresAt).toISOString() };
+    } catch (error) {
+      await this.closeClient(client2);
+      throw this.publicError(error);
+    }
+  }
+  async submitCode(owner, flowId, rawCode) {
+    const flow = await this.requireFlow(owner, flowId, "code");
+    const code = String(rawCode || "").replace(/\s/g, "");
+    if (!/^\d{5,6}$/.test(code)) throw new TelegramUserLoginFlowError2("INVALID_CODE", "\u8BF7\u8F93\u5165\u6709\u6548\u9A8C\u8BC1\u7801");
+    try {
+      const result = await flow.client.signInCode(flow.phone, flow.phoneCodeHash, code);
+      if (result === "password_needed") {
+        flow.step = "password";
+        return { step: "password_required" };
+      }
+      return await this.complete(flow);
+    } catch (error) {
+      if (telegramErrorName2(error).includes("SESSION_PASSWORD_NEEDED")) {
+        flow.step = "password";
+        return { step: "password_required" };
+      }
+      await this.recordError(flow);
+      throw this.publicError(error, "INVALID_CODE");
+    }
+  }
+  async submitPassword(owner, flowId, password) {
+    const flow = await this.requireFlow(owner, flowId, "password");
+    if (!password) throw new TelegramUserLoginFlowError2("INVALID_PASSWORD", "\u8BF7\u8F93\u5165\u4E24\u6B65\u9A8C\u8BC1\u5BC6\u7801");
+    try {
+      await flow.client.signInPassword(password);
+      return await this.complete(flow);
+    } catch (error) {
+      await this.recordError(flow);
+      throw this.publicError(error, "INVALID_PASSWORD");
+    }
+  }
+  async removeOwnerFlows(owner) {
+    const owned = [...this.flows.values()].filter((flow) => flow.owner === owner);
+    for (const flow of owned) {
+      this.flows.delete(flow.id);
+      await this.closeClient(flow.client);
+    }
+  }
+  async complete(flow) {
+    let closed = false;
+    try {
+      const account = normalizeAccount2(await flow.client.getMe());
+      const session = flow.client.saveSession();
+      await closeTelegramLoginForHandoff(flow.client);
+      closed = true;
+      await this.deps.persistAndActivate(session, account, flow.credentials);
+      this.flows.delete(flow.id);
+      return { step: "complete", account };
+    } finally {
+      if (!closed) await this.closeClient(flow.client);
+    }
+  }
+  async requireFlow(owner, id, step) {
+    const flow = this.flows.get(id);
+    if (!flow || flow.owner !== owner) throw new TelegramUserLoginFlowError2("FLOW_NOT_FOUND", "\u767B\u5F55\u6D41\u7A0B\u4E0D\u5B58\u5728\uFF0C\u8BF7\u91CD\u65B0\u53D1\u9001\u9A8C\u8BC1\u7801");
+    if (flow.expiresAt <= this.now()) {
+      this.flows.delete(id);
+      await this.closeClient(flow.client);
+      throw new TelegramUserLoginFlowError2("FLOW_EXPIRED", "\u767B\u5F55\u6D41\u7A0B\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u91CD\u65B0\u53D1\u9001\u9A8C\u8BC1\u7801");
+    }
+    if (flow.errors >= this.maxErrors) {
+      this.flows.delete(id);
+      await this.closeClient(flow.client);
+      throw new TelegramUserLoginFlowError2("TOO_MANY_ERRORS", "\u9519\u8BEF\u6B21\u6570\u8FC7\u591A\uFF0C\u8BF7\u91CD\u65B0\u5F00\u59CB\u767B\u5F55");
+    }
+    if (flow.step !== step) throw new TelegramUserLoginFlowError2("FLOW_NOT_FOUND", "\u767B\u5F55\u6B65\u9AA4\u65E0\u6548\uFF0C\u8BF7\u91CD\u65B0\u5F00\u59CB\u767B\u5F55");
+    return flow;
+  }
+  async recordError(flow) {
+    flow.errors += 1;
+  }
+  publicError(error, fallback = "TELEGRAM_ERROR") {
+    if (error instanceof TelegramUserLoginFlowError2) return error;
+    const name = telegramErrorName2(error);
+    if (/PHONE_CODE_(INVALID|EXPIRED|EMPTY)/.test(name)) return new TelegramUserLoginFlowError2("INVALID_CODE", "\u9A8C\u8BC1\u7801\u65E0\u6548\u6216\u5DF2\u8FC7\u671F");
+    if (/PASSWORD_HASH_INVALID/.test(name)) return new TelegramUserLoginFlowError2("INVALID_PASSWORD", "\u4E24\u6B65\u9A8C\u8BC1\u5BC6\u7801\u9519\u8BEF");
+    if (/PHONE_NUMBER_INVALID/.test(name)) return new TelegramUserLoginFlowError2("INVALID_PHONE", "\u624B\u673A\u53F7\u65E0\u6548");
+    return new TelegramUserLoginFlowError2(fallback, fallback === "INVALID_PASSWORD" ? "\u4E24\u6B65\u9A8C\u8BC1\u5BC6\u7801\u9519\u8BEF" : fallback === "INVALID_CODE" ? "\u9A8C\u8BC1\u7801\u65E0\u6548\u6216\u5DF2\u8FC7\u671F" : "Telegram \u767B\u5F55\u5931\u8D25\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5");
+  }
+  async closeClient(client2) {
+    try {
+      await client2.disconnect();
+    } catch {
+    }
+    try {
+      await client2.destroy();
+    } catch {
+    }
+  }
+};
+
+// src/services/telegramUserClient.ts
+init_settings();
+
+// src/services/telegramUserClientStatus.ts
+var current2 = {
+  status: "not_configured",
+  userId: null,
+  username: null,
+  checkedAt: null,
+  lastError: null,
+  action: "\u914D\u7F6E Telegram API \u540E\u5728\u7F51\u9875\u767B\u5F55\u8D26\u53F7"
+};
+function getTelegramUserClientStatus() {
+  return { ...current2 };
+}
+function recordTelegramUserClientReady(input) {
+  current2 = {
+    status: "ready",
+    userId: input.userId,
+    username: input.username || null,
+    checkedAt: input.checkedAt || (/* @__PURE__ */ new Date()).toISOString(),
+    lastError: null,
+    action: null
+  };
+}
+function recordTelegramUserClientFailure(status, message) {
+  const actions = {
+    not_configured: "\u914D\u7F6E Telegram API \u540E\u5728\u7F51\u9875\u767B\u5F55\u8D26\u53F7",
+    missing_session: "\u5728\u7F51\u9875\u4E2D\u767B\u5F55 Telegram \u7528\u6237\u8D26\u53F7",
+    disabled: "\u53EF\u968F\u65F6\u91CD\u65B0\u542F\u7528\uFF0C\u5DF2\u52A0\u5BC6\u4FDD\u5B58\u7684\u767B\u5F55\u4FE1\u606F\u4F1A\u4FDD\u7559",
+    expired: "\u5728\u7F51\u9875\u4E2D\u91CD\u65B0\u767B\u5F55 Telegram \u7528\u6237\u8D26\u53F7",
+    permission_denied: "\u5148\u7528\u8BE5\u8D26\u53F7\u52A0\u5165\u76EE\u6807\u9891\u9053\u5E76\u91CD\u65B0\u6D4B\u8BD5",
+    error: "\u68C0\u67E5\u7F51\u7EDC\u4E0E\u540E\u7AEF\u65E5\u5FD7\u540E\u91CD\u65B0\u6D4B\u8BD5"
+  };
+  current2 = { ...current2, status, checkedAt: (/* @__PURE__ */ new Date()).toISOString(), lastError: message, action: actions[status] };
+}
+
+// src/services/telegramUserClient.ts
+var TELEGRAM_USER_SESSION_SETTING = "telegram_user_session";
+var TELEGRAM_USER_ENABLED_SETTING = "telegram_user_download_enabled";
+var TELEGRAM_USER_ID_SETTING = "telegram_user_id";
+var TELEGRAM_USER_USERNAME_SETTING = "telegram_user_username";
+var userClient = null;
+var userSessionFilePath = "";
+async function getTelegramUserCredentials() {
+  const effective = await getEffectiveTelegramBotConfig();
+  if (effective.credentials) return { apiId: effective.credentials.apiId, apiHash: effective.credentials.apiHash };
+  const apiId = Number.parseInt(process.env.TELEGRAM_API_ID || "0", 10);
+  const apiHash = process.env.TELEGRAM_API_HASH || "";
+  return apiId && apiHash ? { apiId, apiHash } : null;
+}
+function getSessionFilePath() {
+  return process.env.TELEGRAM_USER_SESSION_FILE || "./data/telegram_user_session.txt";
+}
+async function stopLegacyClient() {
+  const current3 = userClient;
+  userClient = null;
+  if (current3) {
+    try {
+      await current3.disconnect();
+    } catch {
+    }
+    try {
+      await current3.destroy();
+    } catch {
+    }
+  }
+}
+async function migrateLegacyTelegramUserSession() {
+  const stored = await getSetting(TELEGRAM_USER_SESSION_SETTING, "");
+  if (stored) return stored;
+  userSessionFilePath = getSessionFilePath();
+  if (!fs8.existsSync(userSessionFilePath)) return "";
+  const legacy = fs8.readFileSync(userSessionFilePath, "utf8").trim();
+  if (!legacy) return "";
+  await setSetting(TELEGRAM_USER_SESSION_SETTING, legacy);
+  return legacy;
+}
+function makeClient2(session, credentials) {
+  const client2 = new TelegramClient3(new TelegramSession(session), credentials.apiId, credentials.apiHash, {
+    proxy: getTelegramProxy(),
+    connectionRetries: 15,
+    retryDelay: 2e3,
+    useWSS: false,
+    deviceModel: "TG Vault User Downloader",
+    systemVersion: "1.0.0",
+    appVersion: "1.0.0",
+    floodSleepThreshold: 0
+  });
+  installTelegramRequestGate(client2, void 0, void 0, { freshSession: !session });
+  return client2;
+}
+async function initTelegramUserClient(credentials) {
+  await stopLegacyClient();
+  const resolved = credentials || await getTelegramUserCredentials();
+  if (!resolved) {
+    recordTelegramUserClientFailure("not_configured", "\u672A\u914D\u7F6E Telegram API");
+    return;
+  }
+  const sessionString = await migrateLegacyTelegramUserSession();
+  if (!sessionString) {
+    recordTelegramUserClientFailure("not_configured", "\u672A\u914D\u7F6E Telegram \u7528\u6237\u8D26\u53F7 session");
+    return;
+  }
+  await initializeTelegramMultiAccountRuntime(resolved);
+  const pooledClient = telegramUserClientPool.getDefaultClient();
+  if (pooledClient) {
+    const me = await pooledClient.getMe();
+    recordTelegramUserClientReady({ userId: String(me?.id || ""), username: me?.username || null });
+    const legacyPath = getSessionFilePath();
+    if (fs8.existsSync(legacyPath)) fs8.rmSync(legacyPath, { force: true });
+    return;
+  }
+  if (!sessionString) {
+    recordTelegramUserClientFailure("missing_session", "\u5C1A\u672A\u767B\u5F55 Telegram \u7528\u6237\u8D26\u53F7");
+    return;
+  }
+  if (await getSetting(TELEGRAM_USER_ENABLED_SETTING, "false") !== "true") {
+    recordTelegramUserClientFailure("disabled", "");
+    return;
+  }
+  const client2 = makeClient2(sessionString, resolved);
+  installTelegramConnectionWatchdog(client2, { label: "Telegram user client" });
+  try {
+    await client2.connect();
+    const me = await client2.getMe();
+    userClient = client2;
+    const saved = client2.session.save();
+    if (saved !== sessionString) await setSetting(TELEGRAM_USER_SESSION_SETTING, saved);
+    recordTelegramUserClientReady({ userId: String(me?.id || ""), username: me?.username || null });
+    const legacyPath = getSessionFilePath();
+    if (fs8.existsSync(legacyPath)) fs8.rmSync(legacyPath, { force: true });
+  } catch (error) {
+    try {
+      await client2.disconnect();
+    } catch {
+    }
+    try {
+      await client2.destroy();
+    } catch {
+    }
+    recordTelegramUserClientFailure(String(error.message).includes("EXPIRED") ? "expired" : "error", "Telegram \u7528\u6237\u8D26\u53F7\u8FDE\u63A5\u5931\u8D25");
+  }
+}
+async function restoreEnabledTelegramUserAccountsAfterRestart() {
+  await telegramAccountRepository.migrateLegacySystemSettings();
+  const enabledAccounts = await telegramAccountRepository.listEnabledAccounts();
+  if (enabledAccounts.length === 0) return;
+  const credentials = await getTelegramUserCredentials();
+  if (!credentials) {
+    recordTelegramUserClientFailure("not_configured", "\u672A\u914D\u7F6E Telegram API");
+    return;
+  }
+  await initializeTelegramMultiAccountRuntime(credentials);
+  const pooledClient = telegramUserClientPool.getDefaultClient();
+  if (!pooledClient) {
+    recordTelegramUserClientFailure("error", "\u5DF2\u542F\u7528\u7684 Telegram \u7528\u6237\u8D26\u53F7\u8FDE\u63A5\u5931\u8D25");
+    return;
+  }
+  const me = await pooledClient.getMe();
+  recordTelegramUserClientReady({ userId: String(me?.id || ""), username: me?.username || null });
+}
+async function activateTelegramUserAccount(accountId) {
+  const credentials = await getTelegramUserCredentials();
+  if (!credentials) throw new Error("\u672A\u914D\u7F6E Telegram API");
+  await telegramUserClientPool.activateAccount(accountId, "explicit_enable", credentials);
+  if (!telegramUserClientPool.getAccountClient(accountId)) throw new Error("Telegram \u7528\u6237\u8D26\u53F7\u8FDE\u63A5\u5931\u8D25");
+}
+async function persistAndActivate(session, account, credentials) {
+  await setSettings([
+    [TELEGRAM_USER_SESSION_SETTING, session],
+    [TELEGRAM_USER_ENABLED_SETTING, "true"],
+    [TELEGRAM_USER_ID_SETTING, account.userId],
+    [TELEGRAM_USER_USERNAME_SETTING, account.username || ""]
+  ]);
+  const persisted = await upsertTelegramUserAccountWithoutRuntimeRefresh({
+    telegramUserId: account.userId,
+    username: account.username,
+    displayName: account.displayName,
+    session,
+    enabled: true,
+    isLegacy: true
+  });
+  await telegramUserClientPool.activateAccount(persisted.id, "login_complete", credentials);
+  if (!telegramUserClientPool.getAccountClient(persisted.id)) throw new Error("Telegram \u7528\u6237\u8D26\u53F7\u8FDE\u63A5\u5931\u8D25");
+}
+var GramJsWebLoginClient = class {
+  constructor(client2, credentials) {
+    this.client = client2;
+    this.credentials = credentials;
+  }
+  client;
+  credentials;
+  async connect() {
+    await this.client.connect();
+  }
+  sendCode(credentials, phone) {
+    return this.client.sendCode(credentials, phone);
+  }
+  async signInCode(phone, phoneCodeHash, code) {
+    try {
+      await this.client.invoke(new Api7.auth.SignIn({ phoneNumber: phone, phoneCodeHash, phoneCode: code }));
+      return "authorized";
+    } catch (error) {
+      const name = String(error?.errorMessage || error.message || "");
+      if (name.includes("SESSION_PASSWORD_NEEDED")) return "password_needed";
+      throw error;
+    }
+  }
+  async signInPassword(password) {
+    let captured;
+    await this.client.signInWithPassword(this.credentials, {
+      password: async () => password,
+      onError: async (error) => {
+        captured = error;
+        return true;
+      }
+    }).catch((error) => {
+      throw captured || error;
+    });
+  }
+  async getMe() {
+    return await this.client.getMe();
+  }
+  saveSession() {
+    return this.client.session.save();
+  }
+  disconnect() {
+    return this.client.disconnect();
+  }
+  destroy() {
+    return this.client.destroy();
+  }
+};
+var telegramUserWebLogin = new TelegramUserWebLoginFlows({
+  credentials: getTelegramUserCredentials,
+  createClient: (credentials) => new GramJsWebLoginClient(makeClient2("", credentials), credentials),
+  persistAndActivate
+});
+async function getTelegramUserAccountStatus() {
+  const session = await migrateLegacyTelegramUserSession();
+  const enabled = await getSetting(TELEGRAM_USER_ENABLED_SETTING, "false") === "true";
+  const userId = await getSetting(TELEGRAM_USER_ID_SETTING, "");
+  const username = await getSetting(TELEGRAM_USER_USERNAME_SETTING, "");
+  return {
+    configured: Boolean(session),
+    enabled,
+    connected: isTelegramUserClientReady(),
+    account: userId ? { userId, username: username || null, displayName: null } : null
+  };
+}
+async function disableTelegramUserAccount() {
+  await setSetting(TELEGRAM_USER_ENABLED_SETTING, "false");
+  for (const account of await listTelegramUserAccounts()) {
+    if (account.isLegacy) {
+      await telegramAccountRepository.setEnabled(account.id, false);
+      await telegramUserClientPool.deactivateAccount(account.id);
+    }
+  }
+  await stopLegacyClient();
+  recordTelegramUserClientFailure("disabled", "");
+}
+async function enableTelegramUserAccount() {
+  await setSetting(TELEGRAM_USER_ENABLED_SETTING, "true");
+  for (const account of await listTelegramUserAccounts()) {
+    if (account.isLegacy) await telegramAccountRepository.setEnabled(account.id, true);
+  }
+  await initTelegramUserClient();
+}
+async function unlinkTelegramUserAccount() {
+  await stopLegacyClient();
+  for (const account of await listTelegramUserAccounts()) {
+    if (account.isLegacy) await deleteTelegramUserAccount(account.id);
+  }
+  await deleteSettings([TELEGRAM_USER_SESSION_SETTING, TELEGRAM_USER_ENABLED_SETTING, TELEGRAM_USER_ID_SETTING, TELEGRAM_USER_USERNAME_SETTING]);
+  const legacyPath = getSessionFilePath();
+  if (fs8.existsSync(legacyPath)) fs8.rmSync(legacyPath, { force: true });
+  recordTelegramUserClientFailure("missing_session", "\u5C1A\u672A\u767B\u5F55 Telegram \u7528\u6237\u8D26\u53F7");
+}
+function getTelegramUserClient() {
+  return telegramUserClientPool.getDefaultClient() || userClient;
+}
+function isTelegramUserClientReady() {
+  return Boolean(getTelegramUserClient()?.connected);
+}
+function getTelegramUserSessionFilePath() {
+  return userSessionFilePath || path10.resolve(getSessionFilePath());
+}
+
+// src/services/telegramDownloadCache.ts
+import fs9 from "node:fs/promises";
+import { constants } from "node:fs";
+import path11 from "node:path";
+import crypto10 from "node:crypto";
+var TelegramDownloadCache = class {
+  constructor(remove = (file) => fs9.rm(file, { force: true })) {
+    this.remove = remove;
+  }
+  remove;
+  result = null;
+  async get(download) {
+    if (!this.result) this.result = await download();
+    return this.result;
+  }
+  async dispose() {
+    if (this.result) await this.remove(this.result.filePath);
+    this.result = null;
+  }
+};
+async function saveRetainingDownload(provider, file, name, mime, folder) {
+  const staged = path11.join(path11.dirname(file), `${crypto10.randomUUID()}.upload${path11.extname(file)}`);
+  try {
+    await fs9.copyFile(file, staged, constants.COPYFILE_FICLONE);
+    return await provider.saveFile(staged, name, mime, folder);
+  } finally {
+    await fs9.rm(staged, { force: true });
+  }
+}
+function retainingProvider(provider) {
+  return new Proxy(provider, { get(target, key) {
+    if (key === "saveFile") return (file, name, mime, folder) => saveRetainingDownload(target, file, name, mime, folder ?? null);
+    const value = Reflect.get(target, key, target);
+    return typeof value === "function" ? value.bind(target) : value;
+  } });
+}
+async function isStoredDuplicate(provider, file, size) {
+  if (!file || size <= 0) return false;
+  try {
+    if (provider.getFileSize) return await provider.getFileSize(file.path) === size;
+    if (provider.getFileAvailability) return (await provider.getFileAvailability(file.path)).available;
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+// src/services/telegramEditCache.ts
+var TelegramEditCache = class {
+  pending = /* @__PURE__ */ new Map();
+  sent = /* @__PURE__ */ new Map();
+  async run(key, content, edit) {
+    const previous = this.pending.get(key) || Promise.resolve();
+    const next = previous.catch(() => void 0).then(async () => {
+      if (this.sent.get(key) === content) return { notModified: true };
+      const result = await edit();
+      if (result) {
+        this.sent.delete(key);
+        this.sent.set(key, content);
+        if (this.sent.size > 1e3) this.sent.delete(this.sent.keys().next().value);
+      }
+      return result;
+    });
+    this.pending.set(key, next);
+    try {
+      return await next;
+    } finally {
+      if (this.pending.get(key) === next) this.pending.delete(key);
+    }
+  }
+};
+
+// src/services/telegramUpload.ts
+import { Api as Api11 } from "telegram";
+init_db();
+import fs11 from "fs";
+import path16 from "path";
+import crypto16 from "crypto";
+import bigInt2 from "big-integer";
+
+// src/utils/thumbnail.ts
+import path12 from "path";
+import sharp from "sharp";
+import ffmpeg from "fluent-ffmpeg";
+import fs10 from "fs";
+import crypto11 from "crypto";
+var THUMBNAIL_DIR = path12.resolve(process.env.THUMBNAIL_DIR || "./data/thumbnails");
+if (!fs10.existsSync(THUMBNAIL_DIR)) {
+  fs10.mkdirSync(THUMBNAIL_DIR, { recursive: true });
+}
+var PREVIEW_DIR = path12.resolve(process.env.PREVIEW_DIR || "./data/previews");
+if (!fs10.existsSync(PREVIEW_DIR)) {
+  fs10.mkdirSync(PREVIEW_DIR, { recursive: true });
+}
+function isMp4Like(mimeType, filePath) {
+  const lower = filePath.toLowerCase();
+  return mimeType === "video/mp4" || lower.endsWith(".mp4") || lower.endsWith(".m4v") || lower.endsWith(".mov");
+}
+function ffmpegRun(command, label) {
+  return new Promise((resolve, reject) => {
+    command.on("start", (cmd) => console.log(`[Preview] ${label} CMD: ${cmd}`)).on("end", () => resolve()).on("error", (err) => reject(err)).run();
+  });
+}
+async function generateMediaPreview(filePath, storedName, mimeType) {
+  const absFilePath = path12.resolve(filePath);
+  if (!fs10.existsSync(absFilePath)) return null;
+  try {
+    if (mimeType.startsWith("image/") && mimeType !== "image/gif") {
+      const previewName = `preview_${crypto11.randomUUID()}.webp`;
+      const previewPath = path12.join(PREVIEW_DIR, previewName);
+      await sharp(absFilePath).rotate().resize(2048, 2048, { fit: "inside", withoutEnlargement: true }).webp({ quality: 86, effort: 4 }).toFile(previewPath);
+      console.log(`[Preview] \u2705 Image preview created: ${previewName}`);
+      return previewPath;
+    }
+    if (mimeType.startsWith("video/")) {
+      const previewName = `preview_${crypto11.randomUUID()}.mp4`;
+      const previewPath = path12.join(PREVIEW_DIR, previewName);
+      const mp4Like = isMp4Like(mimeType, storedName || absFilePath);
+      if (mp4Like) {
+        try {
+          await ffmpegRun(
+            ffmpeg(absFilePath).outputOptions(["-c copy", "-movflags +faststart"]).output(previewPath),
+            "Video faststart"
+          );
+          if (fs10.existsSync(previewPath) && fs10.statSync(previewPath).size > 0) {
+            console.log(`[Preview] \u2705 Video faststart preview created: ${previewName}`);
+            return previewPath;
+          }
+        } catch (copyError) {
+          console.warn(`[Preview] \u26A0\uFE0F Faststart copy failed, fallback to transcode: ${copyError.message}`);
+          try {
+            if (fs10.existsSync(previewPath)) fs10.unlinkSync(previewPath);
+          } catch {
+          }
+        }
+      }
+      await ffmpegRun(
+        ffmpeg(absFilePath).videoCodec("libx264").audioCodec("aac").size("?x720").outputOptions([
+          "-preset veryfast",
+          "-crf 23",
+          "-movflags +faststart",
+          "-pix_fmt yuv420p",
+          "-profile:v baseline",
+          "-level 3.1",
+          "-b:a 128k"
+        ]).output(previewPath),
+        "Video transcode"
+      );
+      if (fs10.existsSync(previewPath) && fs10.statSync(previewPath).size > 0) {
+        console.log(`[Preview] \u2705 Video transcoded preview created: ${previewName}`);
+        return previewPath;
+      }
+    }
+  } catch (error) {
+    console.error(`[Preview] \u274C Generate preview failed for ${storedName}:`, error.message);
+  }
+  return null;
+}
+async function generateThumbnail(filePath, storedName, mimeType) {
+  const absFilePath = path12.resolve(filePath);
+  const thumbName = `thumb_${crypto11.randomUUID()}.webp`;
+  const thumbPath = path12.join(THUMBNAIL_DIR, thumbName);
+  console.log(`[Thumbnail] \u{1F680} Starting generation for: ${storedName}`);
+  console.log(`[Thumbnail] Source: ${absFilePath}`);
+  console.log(`[Thumbnail] Target: ${thumbPath}`);
+  console.log(`[Thumbnail] MIME: ${mimeType}`);
+  if (!fs10.existsSync(absFilePath)) {
+    console.error(`[Thumbnail] \u274C Source file does not exist: ${absFilePath}`);
+    return null;
+  }
+  if (mimeType === "image/gif") {
+    console.log(`[Thumbnail] \u23E9 Skipping GIF to preserve animation`);
+    return null;
+  }
+  try {
+    if (mimeType.startsWith("image/")) {
+      console.log(`[Thumbnail] \u{1F5BC}\uFE0F  Processing image with Sharp...`);
+      await sharp(absFilePath).resize(400, 300, { fit: "inside", withoutEnlargement: true }).webp({ quality: 80 }).toFile(thumbPath);
+      console.log(`[Thumbnail] \u2705 Image thumbnail created: ${thumbName}`);
+      return thumbPath;
+    } else if (mimeType.startsWith("video/")) {
+      console.log(`[Thumbnail] \u{1F3AC} Processing video with Ffmpeg...`);
+      const tryScreenshot = (timestamp) => {
+        return new Promise((resolve) => {
+          console.log(`[Thumbnail] \u{1F4F8} Attempting screenshot at ${timestamp}`);
+          ffmpeg(absFilePath).screenshots({
+            count: 1,
+            folder: THUMBNAIL_DIR,
+            filename: thumbName,
+            size: "400x300",
+            timestamps: [timestamp]
+          }).on("start", (cmd) => console.log(`[Thumbnail] FFmpeg CMD: ${cmd}`)).on("end", () => {
+            if (fs10.existsSync(thumbPath)) {
+              console.log(`[Thumbnail] \u2705 Video thumbnail created at ${timestamp}`);
+              resolve(true);
+            } else {
+              console.warn(`[Thumbnail] \u26A0\uFE0F  FFmpeg finished but file not found at ${timestamp}`);
+              resolve(false);
+            }
+          }).on("error", (err) => {
+            console.error(`[Thumbnail] \u274C FFmpeg error at ${timestamp}:`, err.message);
+            resolve(false);
+          });
+        });
+      };
+      let success = await tryScreenshot("10%");
+      if (!success) {
+        console.log(`[Thumbnail] \u{1F504} Retrying at 1s mark...`);
+        success = await tryScreenshot("00:00:01");
+      }
+      if (success) {
+        return thumbPath;
+      }
+    }
+  } catch (error) {
+    console.error(`[Thumbnail] \u274C Unexpected error:`, error.message);
+  }
+  return null;
+}
+async function getImageDimensions(filePath, mimeType) {
+  const absFilePath = path12.resolve(filePath);
+  console.log(`[Dimensions] \u{1F4CF} Getting dimensions for: ${absFilePath} (${mimeType})`);
+  try {
+    if (mimeType.startsWith("image/")) {
+      const metadata = await sharp(absFilePath).metadata();
+      const result = { width: metadata.width || 0, height: metadata.height || 0 };
+      console.log(`[Dimensions] \u2705 Image dimensions: ${result.width}x${result.height}`);
+      return result;
+    } else if (mimeType.startsWith("video/")) {
+      return new Promise((resolve) => {
+        ffmpeg.ffprobe(absFilePath, (err, metadata) => {
+          if (err) {
+            console.error(`[Dimensions] \u274C Probe failed:`, err.message);
+            resolve({ width: 0, height: 0 });
+          } else {
+            const stream = metadata.streams.find((s) => s.width && s.height);
+            const result = {
+              width: stream?.width || 0,
+              height: stream?.height || 0
+            };
+            console.log(`[Dimensions] \u2705 Video dimensions: ${result.width}x${result.height}`);
+            resolve(result);
+          }
+        });
+      });
+    }
+  } catch (error) {
+    console.error("Get dimensions failed:", error);
+  }
+  return { width: 0, height: 0 };
+}
+
+// src/services/telegramUpload.ts
+init_storage();
+
+// src/services/taskAbortRegistry.ts
+var TaskAbortRegistry = class {
+  controllers = /* @__PURE__ */ new Map();
+  acquire(taskId) {
+    const current3 = this.controllers.get(taskId);
+    if (current3 && !current3.controller.signal.aborted) {
+      current3.references += 1;
+      return current3.controller;
+    }
+    const controller = new AbortController();
+    this.controllers.set(taskId, { controller, references: 1 });
+    return controller;
+  }
+  get(taskId) {
+    return this.controllers.get(taskId)?.controller;
+  }
+  cancel(taskId, reason = "\u4EFB\u52A1\u5DF2\u53D6\u6D88") {
+    const entry = this.controllers.get(taskId);
+    if (!entry || entry.controller.signal.aborted) return false;
+    entry.controller.abort(reason);
+    this.controllers.delete(taskId);
+    return true;
+  }
+  release(taskId, controller) {
+    const entry = this.controllers.get(taskId);
+    if (!entry || entry.controller !== controller) return;
+    entry.references -= 1;
+    if (entry.references <= 0) this.controllers.delete(taskId);
+  }
+};
+
+// src/services/storageCooldownGuard.ts
+init_storage();
+init_storageCooldown();
+function formatStorageCooldownNotice(cooldownUntil) {
+  return [
+    "\u23F8\uFE0F Google Drive \u4ECA\u65E5\u4E0A\u4F20\u989D\u5EA6\u5DF2\u8FBE\u4E0A\u9650",
+    "",
+    "\u5F53\u524D\u4EFB\u52A1\u5DF2\u81EA\u52A8\u6682\u505C\uFF0C\u5269\u4F59\u6587\u4EF6\u4E0D\u4F1A\u4E22\u5931\uFF1B\u65E0\u9700\u70B9\u51FB\u201C\u7EE7\u7EED\u201D\u3002",
+    describeStorageCooldownRecovery(cooldownUntil),
+    "",
+    `\u6062\u590D\u65F6\u95F4\uFF1A${cooldownUntil.toISOString()}`
+  ].join("\n");
+}
+function buildStorageCooldownHttpError(error) {
+  return {
+    status: 429,
+    body: {
+      error: error.message || "Google Drive \u4ECA\u65E5\u4E0A\u4F20\u989D\u5EA6\u5DF2\u8FBE\u4E0A\u9650\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002",
+      code: "storage_account_cooling",
+      provider: error.provider,
+      reason: error.reason,
+      retryAt: error.cooldownUntil.toISOString()
+    }
+  };
+}
+function sendStorageCooldownHttpError(res, error) {
+  const payload = buildStorageCooldownHttpError(error);
+  res.status(payload.status).json(payload.body);
+}
+async function getStorageCooldown(target) {
+  if (target.provider.name !== "google_drive" || !target.accountId) return null;
+  return getStorageAccountCooldown(target.accountId, target.provider.name, STORAGE_COOLDOWN_REASON_DAILY_UPLOAD_LIMIT);
+}
+async function assertStorageTargetWritable(target) {
+  const cooldown = await getStorageCooldown(target);
+  if (!cooldown) return;
+  throw new StorageQuotaCooldownError("Google Drive \u4ECA\u65E5\u4E0A\u4F20\u989D\u5EA6\u5DF2\u8FBE\u4E0A\u9650\uFF0C\u8BF7\u7B49\u5F85\u81EA\u52A8\u6062\u590D\u540E\u518D\u4E0A\u4F20\uFF0C\u6216\u4E34\u65F6\u5207\u6362\u5176\u5B83\u5B58\u50A8\u6E90\u3002", {
+    provider: cooldown.provider,
+    reason: cooldown.reason,
+    storageAccountId: cooldown.storageAccountId,
+    cooldownUntil: cooldown.cooldownUntil
+  });
+}
+function isStorageCooldownError(error) {
+  return isStorageQuotaCooldownError(error);
+}
+
+// src/services/telegramUpload.ts
+init_storageCooldown();
+
+// src/services/telegramDownloadWorkers.ts
+async function runTelegramDownloadWorkers(count, operation, parentSignal) {
+  const controller = new AbortController();
+  const signal = parentSignal ? AbortSignal.any([parentSignal, controller.signal]) : controller.signal;
+  let failure;
+  let failed = false;
+  await Promise.allSettled(Array.from({ length: count }, async (_, index) => {
+    try {
+      await operation(index, signal);
+    } catch (error) {
+      if (!failed) {
+        failure = error;
+        failed = true;
+      }
+      controller.abort();
+    }
+  }));
+  if (failed) throw failure;
+}
 
 // src/utils/telegramTransferProgress.ts
 var TransferProgressTracker = class {
@@ -8377,6 +9647,125 @@ function transferProgressLines(downloaded, total, sample, locale = DEFAULT_LOCAL
   if (stale) lines.push(`\u{1F553} ${t(locale, "progress.waitingData")}`);
   return lines;
 }
+
+// src/services/telegramCommentLink.ts
+import { Api as Api8 } from "telegram";
+async function resolveTelegramCommentLink(client2, source, postId, commentId) {
+  if (!Number.isSafeInteger(commentId) || commentId < 1 || commentId > 2147483647) throw new Error("\u8BC4\u8BBA\u6D88\u606F ID \u65E0\u6548");
+  const discussion = await client2.invoke(new Api8.messages.GetDiscussionMessage({ peer: source, msgId: postId }));
+  const root = discussion.messages.at(-1);
+  if (!(root instanceof Api8.Message) || !(root.peerId instanceof Api8.PeerChannel)) throw new Error("\u8BE5\u5E16\u5B50\u6CA1\u6709\u53EF\u8BBF\u95EE\u7684\u8BC4\u8BBA\u533A");
+  const discussionSource = `-100${root.peerId.channelId.toString()}`;
+  const messages = await client2.getMessages(discussionSource, { ids: [commentId] });
+  const comment = messages.find((message) => message instanceof Api8.Message && message.id === commentId);
+  if (!comment) throw new Error("\u6307\u5B9A\u8BC4\u8BBA\u5DF2\u5220\u9664\u6216\u5F53\u524D Telegram \u8D26\u53F7\u65E0\u6CD5\u8BFB\u53D6");
+  const reply = comment.replyTo;
+  if (!(reply instanceof Api8.MessageReplyHeader) || (reply.replyToTopId ?? reply.replyToMsgId) !== root.id) {
+    throw new Error("\u6307\u5B9A\u6D88\u606F\u4E0D\u5C5E\u4E8E\u8BE5\u5E16\u5B50\u7684\u8BC4\u8BBA\u533A");
+  }
+  return { source: discussionSource, messageId: commentId };
+}
+
+// src/services/telegramUpload.ts
+init_settings();
+
+// src/services/telegramProgressSettings.ts
+init_settings();
+var TELEGRAM_PROGRESS_INTERVAL_KEY = "telegram_progress_interval_seconds";
+var TELEGRAM_PROGRESS_INTERVALS = [3, 5, 10, 15, 30, 60];
+function normalizeTelegramProgressInterval(value) {
+  const seconds = Number(value);
+  if (!TELEGRAM_PROGRESS_INTERVALS.includes(seconds)) throw new Error("\u8FDB\u5EA6\u5237\u65B0\u95F4\u9694\u5FC5\u987B\u662F 3/5/10/15/30/60 \u79D2");
+  return seconds;
+}
+var cachedSeconds = 5;
+var loadedAt = 0;
+async function getTelegramProgressIntervalMs() {
+  if (Date.now() - loadedAt > 5e3) {
+    const value = await getSetting(TELEGRAM_PROGRESS_INTERVAL_KEY, "5");
+    try {
+      cachedSeconds = normalizeTelegramProgressInterval(value);
+    } catch {
+      cachedSeconds = 5;
+    }
+    loadedAt = Date.now();
+  }
+  return cachedSeconds * 1e3;
+}
+async function setTelegramProgressInterval(value) {
+  const seconds = normalizeTelegramProgressInterval(value);
+  await setSetting(TELEGRAM_PROGRESS_INTERVAL_KEY, String(seconds));
+  cachedSeconds = seconds;
+  loadedAt = Date.now();
+}
+function startTelegramProgressTicker(refresh, interval = getTelegramProgressIntervalMs, schedule = setTimeout, cancel = clearTimeout) {
+  let stopped = false;
+  let timer;
+  let active2 = Promise.resolve();
+  const arm = async () => {
+    const delay = await interval();
+    if (stopped) return;
+    timer = schedule(() => {
+      active2 = (async () => {
+        try {
+          if (!stopped) await refresh();
+        } catch (error) {
+          console.warn("Telegram progress refresh failed:", error);
+        } finally {
+          if (!stopped) await arm();
+        }
+      })();
+    }, delay);
+    timer.unref?.();
+  };
+  active2 = arm();
+  return async () => {
+    stopped = true;
+    if (timer) cancel(timer);
+    await active2;
+  };
+}
+var TelegramProgressRegistry = class {
+  constructor(start = startTelegramProgressTicker) {
+    this.start = start;
+  }
+  start;
+  entries = /* @__PURE__ */ new Map();
+  acquire(key, refresh) {
+    let entry = this.entries.get(key);
+    if (!entry) {
+      const callbacks = /* @__PURE__ */ new Set();
+      entry = { callbacks, stop: this.start(async () => {
+        await [...callbacks].at(-1)?.();
+      }) };
+      this.entries.set(key, entry);
+    }
+    entry.callbacks.add(refresh);
+    const owned = entry;
+    let released = false;
+    return async () => {
+      if (released) return;
+      released = true;
+      owned.callbacks.delete(refresh);
+      if (owned.callbacks.size === 0) {
+        this.entries.delete(key);
+        await owned.stop();
+      }
+    };
+  }
+};
+var registries = /* @__PURE__ */ new WeakMap();
+function startSharedTelegramProgress(client2, chat, refresh) {
+  let registry = registries.get(client2);
+  if (!registry) {
+    registry = new TelegramProgressRegistry();
+    registries.set(client2, registry);
+  }
+  return registry.acquire(chat, refresh);
+}
+
+// src/services/telegramUpload.ts
+init_telegramState();
 
 // src/utils/transferStatus.ts
 function transferName(value) {
@@ -8458,7 +9847,7 @@ function buildTransferStatus(files, options = {}) {
 }
 
 // src/utils/telegramMessages.ts
-import { Api as Api5 } from "telegram";
+import { Api as Api9 } from "telegram";
 
 // src/utils/providerMetadata.ts
 var PROVIDERS = {
@@ -8515,6 +9904,7 @@ var BOT_COMMANDS = [
   { command: "tg_link", description: "\u94FE\u63A5\u4E0B\u8F7D / \u540D\u79F0\u6216\u65E5\u671F\u5206\u7C7B", helpDescription: "\u53D1\u9001\u94FE\u63A5\u548C\u53EF\u9009\u6587\u4EF6\u5939\u540D\uFF1B\u7701\u7565\u540D\u79F0\u65F6\u6309\u4E0A\u6D77\u65F6\u533A\u5F53\u5929\u65E5\u671F\u5206\u7C7B", category: "main", usage: "[\u6D88\u606F\u94FE\u63A5] [\u6587\u4EF6\u5939\u540D]", menu: true, help: true },
   { command: "list", description: "\u67E5\u770B\u6700\u8FD1\u6587\u4EF6", helpDescription: "\u67E5\u770B\u6700\u8FD1\u6587\u4EF6\u548C\u53EF\u590D\u5236\u7684\u6587\u4EF6 ID", category: "files", usage: "[\u6570\u91CF] [\u9875\u7801]", menu: true, help: true },
   { command: "find", description: "\u641C\u7D22\u548C\u64CD\u4F5C\u6587\u4EF6", helpDescription: "\u6309\u540D\u79F0\u3001\u7C7B\u578B\u3001\u76EE\u5F55\u3001\u65E5\u671F\u6216\u6536\u85CF\u641C\u7D22\u6587\u4EF6\u5E76\u6253\u5F00\u64CD\u4F5C\u5361", category: "files", usage: "[\u5173\u952E\u8BCD] [type:image|video|audio|document] [folder:\u76EE\u5F55] [after:YYYY-MM-DD] [before:YYYY-MM-DD] [fav]", menu: true, help: true },
+  { command: "search", description: "\u641C\u7D22\u6240\u6709\u5DF2\u52A0\u5165\u9891\u9053\u7684\u89C6\u9891", helpDescription: "\u8DE8\u6240\u6709\u5DF2\u542F\u7528\u8D26\u53F7\u641C\u7D22\u5DF2\u52A0\u5165\u9891\u9053\u4E2D\u7684\u89C6\u9891\u5E76\u4E00\u952E\u4E0B\u8F7D", category: "channels", aliases: ["tg_search", "channel_search"], usage: "<\u5173\u952E\u8BCD>", menu: false, help: true },
   { command: "tg_sub", description: "\u7BA1\u7406\u9891\u9053\u81EA\u52A8\u540C\u6B65", helpDescription: "\u6253\u5F00\u9891\u9053\u8BA2\u9605\u7BA1\u7406\u5411\u5BFC", category: "channels", aliases: ["tg_subscribe"], menu: true, help: true },
   { command: "storage_switch", description: "\u5207\u6362\u7CFB\u7EDF\u9ED8\u8BA4\u5B58\u50A8", helpDescription: "\u5207\u6362\u6240\u6709\u65B0\u4EFB\u52A1\u4F7F\u7528\u7684\u7CFB\u7EDF\u9ED8\u8BA4\u5B58\u50A8", category: "settings", aliases: ["switch_storage", "storage_source"], menu: true, help: true },
   { command: "target", description: "\u8BBE\u7F6E\u5F53\u524D\u804A\u5929\u5B58\u50A8\u76EE\u6807", helpDescription: "\u8BBE\u7F6E\u4E0B\u4E00\u6B21\u6216\u5F53\u524D\u804A\u5929\u6301\u7EED\u4F7F\u7528\u7684\u5B58\u50A8\u8D26\u6237\uFF1B\u4E0D\u4FEE\u6539\u7CFB\u7EDF\u9ED8\u8BA4", category: "files", menu: true, help: true },
@@ -8589,16 +9979,16 @@ function buildTaskControlLines(taskId, queuePaused = false, pauseReason, systemP
 }
 function buildTaskControlButtons(taskId, queuePaused = false, systemPause, queuePausing = false, userPaused = queuePaused && !systemPause, failedCount = 0, locale = DEFAULT_LOCALE) {
   if (!taskId) return void 0;
-  const actionButtons = queuePaused || queuePausing ? systemPause && !userPaused ? [] : [new Api5.KeyboardButtonCallback({ text: t(locale, "task.resume"), data: Buffer.from(`tq_resume_${taskId}`) })] : [new Api5.KeyboardButtonCallback({ text: t(locale, "task.pause"), data: Buffer.from(`tq_pause_${taskId}`) })];
-  actionButtons.push(new Api5.KeyboardButtonCallback({ text: t(locale, "task.cancel"), data: Buffer.from(`tq_cancel_${taskId}`) }));
-  const rows = [new Api5.KeyboardButtonRow({ buttons: actionButtons })];
+  const actionButtons = queuePaused || queuePausing ? systemPause && !userPaused ? [] : [new Api9.KeyboardButtonCallback({ text: t(locale, "task.resume"), data: Buffer.from(`tq_resume_${taskId}`) })] : [new Api9.KeyboardButtonCallback({ text: t(locale, "task.pause"), data: Buffer.from(`tq_pause_${taskId}`) })];
+  actionButtons.push(new Api9.KeyboardButtonCallback({ text: t(locale, "task.cancel"), data: Buffer.from(`tq_cancel_${taskId}`) }));
+  const rows = [new Api9.KeyboardButtonRow({ buttons: actionButtons })];
   if (failedCount > 0) {
-    rows.push(new Api5.KeyboardButtonRow({ buttons: [
-      new Api5.KeyboardButtonCallback({ text: t(locale, "task.retryFailed", { count: failedCount }), data: Buffer.from(`receipt_retry_${taskId}`) }),
-      new Api5.KeyboardButtonCallback({ text: t(locale, "task.failureDetails"), data: Buffer.from(`receipt_failures_${taskId}`) })
+    rows.push(new Api9.KeyboardButtonRow({ buttons: [
+      new Api9.KeyboardButtonCallback({ text: t(locale, "task.retryFailed", { count: failedCount }), data: Buffer.from(`receipt_retry_${taskId}`) }),
+      new Api9.KeyboardButtonCallback({ text: t(locale, "task.failureDetails"), data: Buffer.from(`receipt_failures_${taskId}`) })
     ] }));
   }
-  return new Api5.ReplyInlineMarkup({ rows });
+  return new Api9.ReplyInlineMarkup({ rows });
 }
 function generateProgressBar(completed, total, barLength = 20) {
   if (total <= 0) return "[" + "=".repeat(barLength - 1) + "-] 0%";
@@ -8795,918 +10185,6 @@ function transferFiles(singleFiles, batches) {
     transferProgress: batch.transferProgress
   }] : []))];
 }
-
-// src/services/telegramCommands.ts
-init_telegramState();
-
-// src/services/telegramDownloadCache.ts
-import fs4 from "node:fs/promises";
-import { constants } from "node:fs";
-import path7 from "node:path";
-import crypto8 from "node:crypto";
-var TelegramDownloadCache = class {
-  constructor(remove = (file) => fs4.rm(file, { force: true })) {
-    this.remove = remove;
-  }
-  remove;
-  result = null;
-  async get(download) {
-    if (!this.result) this.result = await download();
-    return this.result;
-  }
-  async dispose() {
-    if (this.result) await this.remove(this.result.filePath);
-    this.result = null;
-  }
-};
-async function saveRetainingDownload(provider, file, name, mime, folder) {
-  const staged = path7.join(path7.dirname(file), `${crypto8.randomUUID()}.upload${path7.extname(file)}`);
-  try {
-    await fs4.copyFile(file, staged, constants.COPYFILE_FICLONE);
-    return await provider.saveFile(staged, name, mime, folder);
-  } finally {
-    await fs4.rm(staged, { force: true });
-  }
-}
-function retainingProvider(provider) {
-  return new Proxy(provider, { get(target, key) {
-    if (key === "saveFile") return (file, name, mime, folder) => saveRetainingDownload(target, file, name, mime, folder ?? null);
-    const value = Reflect.get(target, key, target);
-    return typeof value === "function" ? value.bind(target) : value;
-  } });
-}
-async function isStoredDuplicate(provider, file, size) {
-  if (!file || size <= 0) return false;
-  try {
-    if (provider.getFileSize) return await provider.getFileSize(file.path) === size;
-    if (provider.getFileAvailability) return (await provider.getFileAvailability(file.path)).available;
-  } catch {
-    return false;
-  }
-  return false;
-}
-
-// src/services/telegramEditCache.ts
-var TelegramEditCache = class {
-  pending = /* @__PURE__ */ new Map();
-  sent = /* @__PURE__ */ new Map();
-  async run(key, content, edit) {
-    const previous = this.pending.get(key) || Promise.resolve();
-    const next = previous.catch(() => void 0).then(async () => {
-      if (this.sent.get(key) === content) return { notModified: true };
-      const result = await edit();
-      if (result) {
-        this.sent.delete(key);
-        this.sent.set(key, content);
-        if (this.sent.size > 1e3) this.sent.delete(this.sent.keys().next().value);
-      }
-      return result;
-    });
-    this.pending.set(key, next);
-    try {
-      return await next;
-    } finally {
-      if (this.pending.get(key) === next) this.pending.delete(key);
-    }
-  }
-};
-
-// src/services/telegramUpload.ts
-import { Api as Api9 } from "telegram";
-init_db();
-import fs11 from "fs";
-import path16 from "path";
-import crypto16 from "crypto";
-import bigInt from "big-integer";
-
-// src/utils/thumbnail.ts
-import path8 from "path";
-import sharp from "sharp";
-import ffmpeg from "fluent-ffmpeg";
-import fs5 from "fs";
-import crypto9 from "crypto";
-var THUMBNAIL_DIR = path8.resolve(process.env.THUMBNAIL_DIR || "./data/thumbnails");
-if (!fs5.existsSync(THUMBNAIL_DIR)) {
-  fs5.mkdirSync(THUMBNAIL_DIR, { recursive: true });
-}
-var PREVIEW_DIR = path8.resolve(process.env.PREVIEW_DIR || "./data/previews");
-if (!fs5.existsSync(PREVIEW_DIR)) {
-  fs5.mkdirSync(PREVIEW_DIR, { recursive: true });
-}
-function isMp4Like(mimeType, filePath) {
-  const lower = filePath.toLowerCase();
-  return mimeType === "video/mp4" || lower.endsWith(".mp4") || lower.endsWith(".m4v") || lower.endsWith(".mov");
-}
-function ffmpegRun(command, label) {
-  return new Promise((resolve, reject) => {
-    command.on("start", (cmd) => console.log(`[Preview] ${label} CMD: ${cmd}`)).on("end", () => resolve()).on("error", (err) => reject(err)).run();
-  });
-}
-async function generateMediaPreview(filePath, storedName, mimeType) {
-  const absFilePath = path8.resolve(filePath);
-  if (!fs5.existsSync(absFilePath)) return null;
-  try {
-    if (mimeType.startsWith("image/") && mimeType !== "image/gif") {
-      const previewName = `preview_${crypto9.randomUUID()}.webp`;
-      const previewPath = path8.join(PREVIEW_DIR, previewName);
-      await sharp(absFilePath).rotate().resize(2048, 2048, { fit: "inside", withoutEnlargement: true }).webp({ quality: 86, effort: 4 }).toFile(previewPath);
-      console.log(`[Preview] \u2705 Image preview created: ${previewName}`);
-      return previewPath;
-    }
-    if (mimeType.startsWith("video/")) {
-      const previewName = `preview_${crypto9.randomUUID()}.mp4`;
-      const previewPath = path8.join(PREVIEW_DIR, previewName);
-      const mp4Like = isMp4Like(mimeType, storedName || absFilePath);
-      if (mp4Like) {
-        try {
-          await ffmpegRun(
-            ffmpeg(absFilePath).outputOptions(["-c copy", "-movflags +faststart"]).output(previewPath),
-            "Video faststart"
-          );
-          if (fs5.existsSync(previewPath) && fs5.statSync(previewPath).size > 0) {
-            console.log(`[Preview] \u2705 Video faststart preview created: ${previewName}`);
-            return previewPath;
-          }
-        } catch (copyError) {
-          console.warn(`[Preview] \u26A0\uFE0F Faststart copy failed, fallback to transcode: ${copyError.message}`);
-          try {
-            if (fs5.existsSync(previewPath)) fs5.unlinkSync(previewPath);
-          } catch {
-          }
-        }
-      }
-      await ffmpegRun(
-        ffmpeg(absFilePath).videoCodec("libx264").audioCodec("aac").size("?x720").outputOptions([
-          "-preset veryfast",
-          "-crf 23",
-          "-movflags +faststart",
-          "-pix_fmt yuv420p",
-          "-profile:v baseline",
-          "-level 3.1",
-          "-b:a 128k"
-        ]).output(previewPath),
-        "Video transcode"
-      );
-      if (fs5.existsSync(previewPath) && fs5.statSync(previewPath).size > 0) {
-        console.log(`[Preview] \u2705 Video transcoded preview created: ${previewName}`);
-        return previewPath;
-      }
-    }
-  } catch (error) {
-    console.error(`[Preview] \u274C Generate preview failed for ${storedName}:`, error.message);
-  }
-  return null;
-}
-async function generateThumbnail(filePath, storedName, mimeType) {
-  const absFilePath = path8.resolve(filePath);
-  const thumbName = `thumb_${crypto9.randomUUID()}.webp`;
-  const thumbPath = path8.join(THUMBNAIL_DIR, thumbName);
-  console.log(`[Thumbnail] \u{1F680} Starting generation for: ${storedName}`);
-  console.log(`[Thumbnail] Source: ${absFilePath}`);
-  console.log(`[Thumbnail] Target: ${thumbPath}`);
-  console.log(`[Thumbnail] MIME: ${mimeType}`);
-  if (!fs5.existsSync(absFilePath)) {
-    console.error(`[Thumbnail] \u274C Source file does not exist: ${absFilePath}`);
-    return null;
-  }
-  if (mimeType === "image/gif") {
-    console.log(`[Thumbnail] \u23E9 Skipping GIF to preserve animation`);
-    return null;
-  }
-  try {
-    if (mimeType.startsWith("image/")) {
-      console.log(`[Thumbnail] \u{1F5BC}\uFE0F  Processing image with Sharp...`);
-      await sharp(absFilePath).resize(400, 300, { fit: "inside", withoutEnlargement: true }).webp({ quality: 80 }).toFile(thumbPath);
-      console.log(`[Thumbnail] \u2705 Image thumbnail created: ${thumbName}`);
-      return thumbPath;
-    } else if (mimeType.startsWith("video/")) {
-      console.log(`[Thumbnail] \u{1F3AC} Processing video with Ffmpeg...`);
-      const tryScreenshot = (timestamp) => {
-        return new Promise((resolve) => {
-          console.log(`[Thumbnail] \u{1F4F8} Attempting screenshot at ${timestamp}`);
-          ffmpeg(absFilePath).screenshots({
-            count: 1,
-            folder: THUMBNAIL_DIR,
-            filename: thumbName,
-            size: "400x300",
-            timestamps: [timestamp]
-          }).on("start", (cmd) => console.log(`[Thumbnail] FFmpeg CMD: ${cmd}`)).on("end", () => {
-            if (fs5.existsSync(thumbPath)) {
-              console.log(`[Thumbnail] \u2705 Video thumbnail created at ${timestamp}`);
-              resolve(true);
-            } else {
-              console.warn(`[Thumbnail] \u26A0\uFE0F  FFmpeg finished but file not found at ${timestamp}`);
-              resolve(false);
-            }
-          }).on("error", (err) => {
-            console.error(`[Thumbnail] \u274C FFmpeg error at ${timestamp}:`, err.message);
-            resolve(false);
-          });
-        });
-      };
-      let success = await tryScreenshot("10%");
-      if (!success) {
-        console.log(`[Thumbnail] \u{1F504} Retrying at 1s mark...`);
-        success = await tryScreenshot("00:00:01");
-      }
-      if (success) {
-        return thumbPath;
-      }
-    }
-  } catch (error) {
-    console.error(`[Thumbnail] \u274C Unexpected error:`, error.message);
-  }
-  return null;
-}
-async function getImageDimensions(filePath, mimeType) {
-  const absFilePath = path8.resolve(filePath);
-  console.log(`[Dimensions] \u{1F4CF} Getting dimensions for: ${absFilePath} (${mimeType})`);
-  try {
-    if (mimeType.startsWith("image/")) {
-      const metadata = await sharp(absFilePath).metadata();
-      const result = { width: metadata.width || 0, height: metadata.height || 0 };
-      console.log(`[Dimensions] \u2705 Image dimensions: ${result.width}x${result.height}`);
-      return result;
-    } else if (mimeType.startsWith("video/")) {
-      return new Promise((resolve) => {
-        ffmpeg.ffprobe(absFilePath, (err, metadata) => {
-          if (err) {
-            console.error(`[Dimensions] \u274C Probe failed:`, err.message);
-            resolve({ width: 0, height: 0 });
-          } else {
-            const stream = metadata.streams.find((s) => s.width && s.height);
-            const result = {
-              width: stream?.width || 0,
-              height: stream?.height || 0
-            };
-            console.log(`[Dimensions] \u2705 Video dimensions: ${result.width}x${result.height}`);
-            resolve(result);
-          }
-        });
-      });
-    }
-  } catch (error) {
-    console.error("Get dimensions failed:", error);
-  }
-  return { width: 0, height: 0 };
-}
-
-// src/services/telegramUpload.ts
-init_storage();
-
-// src/services/taskAbortRegistry.ts
-var TaskAbortRegistry = class {
-  controllers = /* @__PURE__ */ new Map();
-  acquire(taskId) {
-    const current3 = this.controllers.get(taskId);
-    if (current3 && !current3.controller.signal.aborted) {
-      current3.references += 1;
-      return current3.controller;
-    }
-    const controller = new AbortController();
-    this.controllers.set(taskId, { controller, references: 1 });
-    return controller;
-  }
-  get(taskId) {
-    return this.controllers.get(taskId)?.controller;
-  }
-  cancel(taskId, reason = "\u4EFB\u52A1\u5DF2\u53D6\u6D88") {
-    const entry = this.controllers.get(taskId);
-    if (!entry || entry.controller.signal.aborted) return false;
-    entry.controller.abort(reason);
-    this.controllers.delete(taskId);
-    return true;
-  }
-  release(taskId, controller) {
-    const entry = this.controllers.get(taskId);
-    if (!entry || entry.controller !== controller) return;
-    entry.references -= 1;
-    if (entry.references <= 0) this.controllers.delete(taskId);
-  }
-};
-
-// src/services/storageCooldownGuard.ts
-init_storage();
-init_storageCooldown();
-function formatStorageCooldownNotice(cooldownUntil) {
-  return [
-    "\u23F8\uFE0F Google Drive \u4ECA\u65E5\u4E0A\u4F20\u989D\u5EA6\u5DF2\u8FBE\u4E0A\u9650",
-    "",
-    "\u5F53\u524D\u4EFB\u52A1\u5DF2\u81EA\u52A8\u6682\u505C\uFF0C\u5269\u4F59\u6587\u4EF6\u4E0D\u4F1A\u4E22\u5931\uFF1B\u65E0\u9700\u70B9\u51FB\u201C\u7EE7\u7EED\u201D\u3002",
-    describeStorageCooldownRecovery(cooldownUntil),
-    "",
-    `\u6062\u590D\u65F6\u95F4\uFF1A${cooldownUntil.toISOString()}`
-  ].join("\n");
-}
-function buildStorageCooldownHttpError(error) {
-  return {
-    status: 429,
-    body: {
-      error: error.message || "Google Drive \u4ECA\u65E5\u4E0A\u4F20\u989D\u5EA6\u5DF2\u8FBE\u4E0A\u9650\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002",
-      code: "storage_account_cooling",
-      provider: error.provider,
-      reason: error.reason,
-      retryAt: error.cooldownUntil.toISOString()
-    }
-  };
-}
-function sendStorageCooldownHttpError(res, error) {
-  const payload = buildStorageCooldownHttpError(error);
-  res.status(payload.status).json(payload.body);
-}
-async function getStorageCooldown(target) {
-  if (target.provider.name !== "google_drive" || !target.accountId) return null;
-  return getStorageAccountCooldown(target.accountId, target.provider.name, STORAGE_COOLDOWN_REASON_DAILY_UPLOAD_LIMIT);
-}
-async function assertStorageTargetWritable(target) {
-  const cooldown = await getStorageCooldown(target);
-  if (!cooldown) return;
-  throw new StorageQuotaCooldownError("Google Drive \u4ECA\u65E5\u4E0A\u4F20\u989D\u5EA6\u5DF2\u8FBE\u4E0A\u9650\uFF0C\u8BF7\u7B49\u5F85\u81EA\u52A8\u6062\u590D\u540E\u518D\u4E0A\u4F20\uFF0C\u6216\u4E34\u65F6\u5207\u6362\u5176\u5B83\u5B58\u50A8\u6E90\u3002", {
-    provider: cooldown.provider,
-    reason: cooldown.reason,
-    storageAccountId: cooldown.storageAccountId,
-    cooldownUntil: cooldown.cooldownUntil
-  });
-}
-function isStorageCooldownError(error) {
-  return isStorageQuotaCooldownError(error);
-}
-
-// src/services/telegramUpload.ts
-init_storageCooldown();
-
-// src/services/telegramUserClient.ts
-import fs10 from "node:fs";
-import path12 from "node:path";
-import { Api as Api6, TelegramClient as TelegramClient3 } from "telegram";
-
-// src/services/telegramUserWebLogin.ts
-import crypto11 from "node:crypto";
-var TelegramUserLoginFlowError2 = class extends Error {
-  constructor(code, message) {
-    super(message);
-    this.code = code;
-    this.name = "TelegramUserLoginFlowError";
-  }
-  code;
-};
-function telegramErrorName2(error) {
-  if (!error || typeof error !== "object") return "";
-  return String(error.errorMessage || error.message || "");
-}
-function normalizeAccount2(me) {
-  const displayName = [me.firstName, me.lastName].filter(Boolean).join(" ").trim();
-  return { userId: String(me.id ?? ""), username: me.username || null, displayName: displayName || null };
-}
-var TelegramUserWebLoginFlows = class {
-  constructor(deps) {
-    this.deps = deps;
-    this.now = deps.now || Date.now;
-    this.ttlMs = deps.ttlMs ?? 5 * 6e4;
-    this.maxErrors = deps.maxErrors ?? 3;
-  }
-  deps;
-  flows = /* @__PURE__ */ new Map();
-  ttlMs;
-  maxErrors;
-  now;
-  async start(owner, rawPhone) {
-    const phone = String(rawPhone || "").replace(/[\s()-]/g, "");
-    if (!/^\+[1-9]\d{6,14}$/.test(phone)) throw new TelegramUserLoginFlowError2("INVALID_PHONE", "\u8BF7\u8F93\u5165\u542B\u56FD\u5BB6\u533A\u53F7\u7684\u6709\u6548\u624B\u673A\u53F7");
-    await this.removeOwnerFlows(owner);
-    const credentials = await this.deps.credentials();
-    if (!credentials?.apiId || !credentials.apiHash) throw new TelegramUserLoginFlowError2("API_NOT_CONFIGURED", "\u8BF7\u5148\u914D\u7F6E\u6709\u6548\u7684 Telegram API ID \u548C API Hash");
-    const client2 = this.deps.createClient(credentials);
-    try {
-      await client2.connect();
-      const sent = await client2.sendCode(credentials, phone);
-      const flowId = crypto11.randomBytes(24).toString("base64url");
-      const expiresAt = this.now() + this.ttlMs;
-      this.flows.set(flowId, { id: flowId, owner, phone, phoneCodeHash: sent.phoneCodeHash, expiresAt, errors: 0, step: "code", client: client2, credentials });
-      return { flowId, delivery: sent.isCodeViaApp ? "app" : "sms", expiresAt: new Date(expiresAt).toISOString() };
-    } catch (error) {
-      await this.closeClient(client2);
-      throw this.publicError(error);
-    }
-  }
-  async submitCode(owner, flowId, rawCode) {
-    const flow = await this.requireFlow(owner, flowId, "code");
-    const code = String(rawCode || "").replace(/\s/g, "");
-    if (!/^\d{5,6}$/.test(code)) throw new TelegramUserLoginFlowError2("INVALID_CODE", "\u8BF7\u8F93\u5165\u6709\u6548\u9A8C\u8BC1\u7801");
-    try {
-      const result = await flow.client.signInCode(flow.phone, flow.phoneCodeHash, code);
-      if (result === "password_needed") {
-        flow.step = "password";
-        return { step: "password_required" };
-      }
-      return await this.complete(flow);
-    } catch (error) {
-      if (telegramErrorName2(error).includes("SESSION_PASSWORD_NEEDED")) {
-        flow.step = "password";
-        return { step: "password_required" };
-      }
-      await this.recordError(flow);
-      throw this.publicError(error, "INVALID_CODE");
-    }
-  }
-  async submitPassword(owner, flowId, password) {
-    const flow = await this.requireFlow(owner, flowId, "password");
-    if (!password) throw new TelegramUserLoginFlowError2("INVALID_PASSWORD", "\u8BF7\u8F93\u5165\u4E24\u6B65\u9A8C\u8BC1\u5BC6\u7801");
-    try {
-      await flow.client.signInPassword(password);
-      return await this.complete(flow);
-    } catch (error) {
-      await this.recordError(flow);
-      throw this.publicError(error, "INVALID_PASSWORD");
-    }
-  }
-  async removeOwnerFlows(owner) {
-    const owned = [...this.flows.values()].filter((flow) => flow.owner === owner);
-    for (const flow of owned) {
-      this.flows.delete(flow.id);
-      await this.closeClient(flow.client);
-    }
-  }
-  async complete(flow) {
-    let closed = false;
-    try {
-      const account = normalizeAccount2(await flow.client.getMe());
-      const session = flow.client.saveSession();
-      await closeTelegramLoginForHandoff(flow.client);
-      closed = true;
-      await this.deps.persistAndActivate(session, account, flow.credentials);
-      this.flows.delete(flow.id);
-      return { step: "complete", account };
-    } finally {
-      if (!closed) await this.closeClient(flow.client);
-    }
-  }
-  async requireFlow(owner, id, step) {
-    const flow = this.flows.get(id);
-    if (!flow || flow.owner !== owner) throw new TelegramUserLoginFlowError2("FLOW_NOT_FOUND", "\u767B\u5F55\u6D41\u7A0B\u4E0D\u5B58\u5728\uFF0C\u8BF7\u91CD\u65B0\u53D1\u9001\u9A8C\u8BC1\u7801");
-    if (flow.expiresAt <= this.now()) {
-      this.flows.delete(id);
-      await this.closeClient(flow.client);
-      throw new TelegramUserLoginFlowError2("FLOW_EXPIRED", "\u767B\u5F55\u6D41\u7A0B\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u91CD\u65B0\u53D1\u9001\u9A8C\u8BC1\u7801");
-    }
-    if (flow.errors >= this.maxErrors) {
-      this.flows.delete(id);
-      await this.closeClient(flow.client);
-      throw new TelegramUserLoginFlowError2("TOO_MANY_ERRORS", "\u9519\u8BEF\u6B21\u6570\u8FC7\u591A\uFF0C\u8BF7\u91CD\u65B0\u5F00\u59CB\u767B\u5F55");
-    }
-    if (flow.step !== step) throw new TelegramUserLoginFlowError2("FLOW_NOT_FOUND", "\u767B\u5F55\u6B65\u9AA4\u65E0\u6548\uFF0C\u8BF7\u91CD\u65B0\u5F00\u59CB\u767B\u5F55");
-    return flow;
-  }
-  async recordError(flow) {
-    flow.errors += 1;
-  }
-  publicError(error, fallback = "TELEGRAM_ERROR") {
-    if (error instanceof TelegramUserLoginFlowError2) return error;
-    const name = telegramErrorName2(error);
-    if (/PHONE_CODE_(INVALID|EXPIRED|EMPTY)/.test(name)) return new TelegramUserLoginFlowError2("INVALID_CODE", "\u9A8C\u8BC1\u7801\u65E0\u6548\u6216\u5DF2\u8FC7\u671F");
-    if (/PASSWORD_HASH_INVALID/.test(name)) return new TelegramUserLoginFlowError2("INVALID_PASSWORD", "\u4E24\u6B65\u9A8C\u8BC1\u5BC6\u7801\u9519\u8BEF");
-    if (/PHONE_NUMBER_INVALID/.test(name)) return new TelegramUserLoginFlowError2("INVALID_PHONE", "\u624B\u673A\u53F7\u65E0\u6548");
-    return new TelegramUserLoginFlowError2(fallback, fallback === "INVALID_PASSWORD" ? "\u4E24\u6B65\u9A8C\u8BC1\u5BC6\u7801\u9519\u8BEF" : fallback === "INVALID_CODE" ? "\u9A8C\u8BC1\u7801\u65E0\u6548\u6216\u5DF2\u8FC7\u671F" : "Telegram \u767B\u5F55\u5931\u8D25\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5");
-  }
-  async closeClient(client2) {
-    try {
-      await client2.disconnect();
-    } catch {
-    }
-    try {
-      await client2.destroy();
-    } catch {
-    }
-  }
-};
-
-// src/services/telegramUserClient.ts
-init_settings();
-
-// src/services/telegramUserClientStatus.ts
-var current2 = {
-  status: "not_configured",
-  userId: null,
-  username: null,
-  checkedAt: null,
-  lastError: null,
-  action: "\u914D\u7F6E Telegram API \u540E\u5728\u7F51\u9875\u767B\u5F55\u8D26\u53F7"
-};
-function getTelegramUserClientStatus() {
-  return { ...current2 };
-}
-function recordTelegramUserClientReady(input) {
-  current2 = {
-    status: "ready",
-    userId: input.userId,
-    username: input.username || null,
-    checkedAt: input.checkedAt || (/* @__PURE__ */ new Date()).toISOString(),
-    lastError: null,
-    action: null
-  };
-}
-function recordTelegramUserClientFailure(status, message) {
-  const actions = {
-    not_configured: "\u914D\u7F6E Telegram API \u540E\u5728\u7F51\u9875\u767B\u5F55\u8D26\u53F7",
-    missing_session: "\u5728\u7F51\u9875\u4E2D\u767B\u5F55 Telegram \u7528\u6237\u8D26\u53F7",
-    disabled: "\u53EF\u968F\u65F6\u91CD\u65B0\u542F\u7528\uFF0C\u5DF2\u52A0\u5BC6\u4FDD\u5B58\u7684\u767B\u5F55\u4FE1\u606F\u4F1A\u4FDD\u7559",
-    expired: "\u5728\u7F51\u9875\u4E2D\u91CD\u65B0\u767B\u5F55 Telegram \u7528\u6237\u8D26\u53F7",
-    permission_denied: "\u5148\u7528\u8BE5\u8D26\u53F7\u52A0\u5165\u76EE\u6807\u9891\u9053\u5E76\u91CD\u65B0\u6D4B\u8BD5",
-    error: "\u68C0\u67E5\u7F51\u7EDC\u4E0E\u540E\u7AEF\u65E5\u5FD7\u540E\u91CD\u65B0\u6D4B\u8BD5"
-  };
-  current2 = { ...current2, status, checkedAt: (/* @__PURE__ */ new Date()).toISOString(), lastError: message, action: actions[status] };
-}
-
-// src/services/telegramUserClient.ts
-var TELEGRAM_USER_SESSION_SETTING = "telegram_user_session";
-var TELEGRAM_USER_ENABLED_SETTING = "telegram_user_download_enabled";
-var TELEGRAM_USER_ID_SETTING = "telegram_user_id";
-var TELEGRAM_USER_USERNAME_SETTING = "telegram_user_username";
-var userClient = null;
-var userSessionFilePath = "";
-async function getTelegramUserCredentials() {
-  const effective = await getEffectiveTelegramBotConfig();
-  if (effective.credentials) return { apiId: effective.credentials.apiId, apiHash: effective.credentials.apiHash };
-  const apiId = Number.parseInt(process.env.TELEGRAM_API_ID || "0", 10);
-  const apiHash = process.env.TELEGRAM_API_HASH || "";
-  return apiId && apiHash ? { apiId, apiHash } : null;
-}
-function getSessionFilePath() {
-  return process.env.TELEGRAM_USER_SESSION_FILE || "./data/telegram_user_session.txt";
-}
-async function stopLegacyClient() {
-  const current3 = userClient;
-  userClient = null;
-  if (current3) {
-    try {
-      await current3.disconnect();
-    } catch {
-    }
-    try {
-      await current3.destroy();
-    } catch {
-    }
-  }
-}
-async function migrateLegacyTelegramUserSession() {
-  const stored = await getSetting(TELEGRAM_USER_SESSION_SETTING, "");
-  if (stored) return stored;
-  userSessionFilePath = getSessionFilePath();
-  if (!fs10.existsSync(userSessionFilePath)) return "";
-  const legacy = fs10.readFileSync(userSessionFilePath, "utf8").trim();
-  if (!legacy) return "";
-  await setSetting(TELEGRAM_USER_SESSION_SETTING, legacy);
-  return legacy;
-}
-function makeClient2(session, credentials) {
-  const client2 = new TelegramClient3(new TelegramSession(session), credentials.apiId, credentials.apiHash, {
-    proxy: getTelegramProxy(),
-    connectionRetries: 15,
-    retryDelay: 2e3,
-    useWSS: false,
-    deviceModel: "TG Vault User Downloader",
-    systemVersion: "1.0.0",
-    appVersion: "1.0.0",
-    floodSleepThreshold: 0
-  });
-  installTelegramRequestGate(client2, void 0, void 0, { freshSession: !session });
-  return client2;
-}
-async function initTelegramUserClient(credentials) {
-  await stopLegacyClient();
-  const resolved = credentials || await getTelegramUserCredentials();
-  if (!resolved) {
-    recordTelegramUserClientFailure("not_configured", "\u672A\u914D\u7F6E Telegram API");
-    return;
-  }
-  const sessionString = await migrateLegacyTelegramUserSession();
-  if (!sessionString) {
-    recordTelegramUserClientFailure("not_configured", "\u672A\u914D\u7F6E Telegram \u7528\u6237\u8D26\u53F7 session");
-    return;
-  }
-  await initializeTelegramMultiAccountRuntime(resolved);
-  const pooledClient = telegramUserClientPool.getDefaultClient();
-  if (pooledClient) {
-    const me = await pooledClient.getMe();
-    recordTelegramUserClientReady({ userId: String(me?.id || ""), username: me?.username || null });
-    const legacyPath = getSessionFilePath();
-    if (fs10.existsSync(legacyPath)) fs10.rmSync(legacyPath, { force: true });
-    return;
-  }
-  if (!sessionString) {
-    recordTelegramUserClientFailure("missing_session", "\u5C1A\u672A\u767B\u5F55 Telegram \u7528\u6237\u8D26\u53F7");
-    return;
-  }
-  if (await getSetting(TELEGRAM_USER_ENABLED_SETTING, "false") !== "true") {
-    recordTelegramUserClientFailure("disabled", "");
-    return;
-  }
-  const client2 = makeClient2(sessionString, resolved);
-  installTelegramConnectionWatchdog(client2, { label: "Telegram user client" });
-  try {
-    await client2.connect();
-    const me = await client2.getMe();
-    userClient = client2;
-    const saved = client2.session.save();
-    if (saved !== sessionString) await setSetting(TELEGRAM_USER_SESSION_SETTING, saved);
-    recordTelegramUserClientReady({ userId: String(me?.id || ""), username: me?.username || null });
-    const legacyPath = getSessionFilePath();
-    if (fs10.existsSync(legacyPath)) fs10.rmSync(legacyPath, { force: true });
-  } catch (error) {
-    try {
-      await client2.disconnect();
-    } catch {
-    }
-    try {
-      await client2.destroy();
-    } catch {
-    }
-    recordTelegramUserClientFailure(String(error.message).includes("EXPIRED") ? "expired" : "error", "Telegram \u7528\u6237\u8D26\u53F7\u8FDE\u63A5\u5931\u8D25");
-  }
-}
-async function restoreEnabledTelegramUserAccountsAfterRestart() {
-  await telegramAccountRepository.migrateLegacySystemSettings();
-  const enabledAccounts = await telegramAccountRepository.listEnabledAccounts();
-  if (enabledAccounts.length === 0) return;
-  const credentials = await getTelegramUserCredentials();
-  if (!credentials) {
-    recordTelegramUserClientFailure("not_configured", "\u672A\u914D\u7F6E Telegram API");
-    return;
-  }
-  await initializeTelegramMultiAccountRuntime(credentials);
-  const pooledClient = telegramUserClientPool.getDefaultClient();
-  if (!pooledClient) {
-    recordTelegramUserClientFailure("error", "\u5DF2\u542F\u7528\u7684 Telegram \u7528\u6237\u8D26\u53F7\u8FDE\u63A5\u5931\u8D25");
-    return;
-  }
-  const me = await pooledClient.getMe();
-  recordTelegramUserClientReady({ userId: String(me?.id || ""), username: me?.username || null });
-}
-async function activateTelegramUserAccount(accountId) {
-  const credentials = await getTelegramUserCredentials();
-  if (!credentials) throw new Error("\u672A\u914D\u7F6E Telegram API");
-  await telegramUserClientPool.activateAccount(accountId, "explicit_enable", credentials);
-  if (!telegramUserClientPool.getAccountClient(accountId)) throw new Error("Telegram \u7528\u6237\u8D26\u53F7\u8FDE\u63A5\u5931\u8D25");
-}
-async function persistAndActivate(session, account, credentials) {
-  await setSettings([
-    [TELEGRAM_USER_SESSION_SETTING, session],
-    [TELEGRAM_USER_ENABLED_SETTING, "true"],
-    [TELEGRAM_USER_ID_SETTING, account.userId],
-    [TELEGRAM_USER_USERNAME_SETTING, account.username || ""]
-  ]);
-  const persisted = await upsertTelegramUserAccountWithoutRuntimeRefresh({
-    telegramUserId: account.userId,
-    username: account.username,
-    displayName: account.displayName,
-    session,
-    enabled: true,
-    isLegacy: true
-  });
-  await telegramUserClientPool.activateAccount(persisted.id, "login_complete", credentials);
-  if (!telegramUserClientPool.getAccountClient(persisted.id)) throw new Error("Telegram \u7528\u6237\u8D26\u53F7\u8FDE\u63A5\u5931\u8D25");
-}
-var GramJsWebLoginClient = class {
-  constructor(client2, credentials) {
-    this.client = client2;
-    this.credentials = credentials;
-  }
-  client;
-  credentials;
-  async connect() {
-    await this.client.connect();
-  }
-  sendCode(credentials, phone) {
-    return this.client.sendCode(credentials, phone);
-  }
-  async signInCode(phone, phoneCodeHash, code) {
-    try {
-      await this.client.invoke(new Api6.auth.SignIn({ phoneNumber: phone, phoneCodeHash, phoneCode: code }));
-      return "authorized";
-    } catch (error) {
-      const name = String(error?.errorMessage || error.message || "");
-      if (name.includes("SESSION_PASSWORD_NEEDED")) return "password_needed";
-      throw error;
-    }
-  }
-  async signInPassword(password) {
-    let captured;
-    await this.client.signInWithPassword(this.credentials, {
-      password: async () => password,
-      onError: async (error) => {
-        captured = error;
-        return true;
-      }
-    }).catch((error) => {
-      throw captured || error;
-    });
-  }
-  async getMe() {
-    return await this.client.getMe();
-  }
-  saveSession() {
-    return this.client.session.save();
-  }
-  disconnect() {
-    return this.client.disconnect();
-  }
-  destroy() {
-    return this.client.destroy();
-  }
-};
-var telegramUserWebLogin = new TelegramUserWebLoginFlows({
-  credentials: getTelegramUserCredentials,
-  createClient: (credentials) => new GramJsWebLoginClient(makeClient2("", credentials), credentials),
-  persistAndActivate
-});
-async function getTelegramUserAccountStatus() {
-  const session = await migrateLegacyTelegramUserSession();
-  const enabled = await getSetting(TELEGRAM_USER_ENABLED_SETTING, "false") === "true";
-  const userId = await getSetting(TELEGRAM_USER_ID_SETTING, "");
-  const username = await getSetting(TELEGRAM_USER_USERNAME_SETTING, "");
-  return {
-    configured: Boolean(session),
-    enabled,
-    connected: isTelegramUserClientReady(),
-    account: userId ? { userId, username: username || null, displayName: null } : null
-  };
-}
-async function disableTelegramUserAccount() {
-  await setSetting(TELEGRAM_USER_ENABLED_SETTING, "false");
-  for (const account of await listTelegramUserAccounts()) {
-    if (account.isLegacy) {
-      await telegramAccountRepository.setEnabled(account.id, false);
-      await telegramUserClientPool.deactivateAccount(account.id);
-    }
-  }
-  await stopLegacyClient();
-  recordTelegramUserClientFailure("disabled", "");
-}
-async function enableTelegramUserAccount() {
-  await setSetting(TELEGRAM_USER_ENABLED_SETTING, "true");
-  for (const account of await listTelegramUserAccounts()) {
-    if (account.isLegacy) await telegramAccountRepository.setEnabled(account.id, true);
-  }
-  await initTelegramUserClient();
-}
-async function unlinkTelegramUserAccount() {
-  await stopLegacyClient();
-  for (const account of await listTelegramUserAccounts()) {
-    if (account.isLegacy) await deleteTelegramUserAccount(account.id);
-  }
-  await deleteSettings([TELEGRAM_USER_SESSION_SETTING, TELEGRAM_USER_ENABLED_SETTING, TELEGRAM_USER_ID_SETTING, TELEGRAM_USER_USERNAME_SETTING]);
-  const legacyPath = getSessionFilePath();
-  if (fs10.existsSync(legacyPath)) fs10.rmSync(legacyPath, { force: true });
-  recordTelegramUserClientFailure("missing_session", "\u5C1A\u672A\u767B\u5F55 Telegram \u7528\u6237\u8D26\u53F7");
-}
-function getTelegramUserClient() {
-  return telegramUserClientPool.getDefaultClient() || userClient;
-}
-function isTelegramUserClientReady() {
-  return Boolean(getTelegramUserClient()?.connected);
-}
-function getTelegramUserSessionFilePath() {
-  return userSessionFilePath || path12.resolve(getSessionFilePath());
-}
-
-// src/services/telegramDownloadWorkers.ts
-async function runTelegramDownloadWorkers(count, operation, parentSignal) {
-  const controller = new AbortController();
-  const signal = parentSignal ? AbortSignal.any([parentSignal, controller.signal]) : controller.signal;
-  let failure;
-  let failed = false;
-  await Promise.allSettled(Array.from({ length: count }, async (_, index) => {
-    try {
-      await operation(index, signal);
-    } catch (error) {
-      if (!failed) {
-        failure = error;
-        failed = true;
-      }
-      controller.abort();
-    }
-  }));
-  if (failed) throw failure;
-}
-
-// src/services/telegramCommentLink.ts
-import { Api as Api7 } from "telegram";
-async function resolveTelegramCommentLink(client2, source, postId, commentId) {
-  if (!Number.isSafeInteger(commentId) || commentId < 1 || commentId > 2147483647) throw new Error("\u8BC4\u8BBA\u6D88\u606F ID \u65E0\u6548");
-  const discussion = await client2.invoke(new Api7.messages.GetDiscussionMessage({ peer: source, msgId: postId }));
-  const root = discussion.messages.at(-1);
-  if (!(root instanceof Api7.Message) || !(root.peerId instanceof Api7.PeerChannel)) throw new Error("\u8BE5\u5E16\u5B50\u6CA1\u6709\u53EF\u8BBF\u95EE\u7684\u8BC4\u8BBA\u533A");
-  const discussionSource = `-100${root.peerId.channelId.toString()}`;
-  const messages = await client2.getMessages(discussionSource, { ids: [commentId] });
-  const comment = messages.find((message) => message instanceof Api7.Message && message.id === commentId);
-  if (!comment) throw new Error("\u6307\u5B9A\u8BC4\u8BBA\u5DF2\u5220\u9664\u6216\u5F53\u524D Telegram \u8D26\u53F7\u65E0\u6CD5\u8BFB\u53D6");
-  const reply = comment.replyTo;
-  if (!(reply instanceof Api7.MessageReplyHeader) || (reply.replyToTopId ?? reply.replyToMsgId) !== root.id) {
-    throw new Error("\u6307\u5B9A\u6D88\u606F\u4E0D\u5C5E\u4E8E\u8BE5\u5E16\u5B50\u7684\u8BC4\u8BBA\u533A");
-  }
-  return { source: discussionSource, messageId: commentId };
-}
-
-// src/services/telegramUpload.ts
-init_settings();
-
-// src/services/telegramProgressSettings.ts
-init_settings();
-var TELEGRAM_PROGRESS_INTERVAL_KEY = "telegram_progress_interval_seconds";
-var TELEGRAM_PROGRESS_INTERVALS = [3, 5, 10, 15, 30, 60];
-function normalizeTelegramProgressInterval(value) {
-  const seconds = Number(value);
-  if (!TELEGRAM_PROGRESS_INTERVALS.includes(seconds)) throw new Error("\u8FDB\u5EA6\u5237\u65B0\u95F4\u9694\u5FC5\u987B\u662F 3/5/10/15/30/60 \u79D2");
-  return seconds;
-}
-var cachedSeconds = 5;
-var loadedAt = 0;
-async function getTelegramProgressIntervalMs() {
-  if (Date.now() - loadedAt > 5e3) {
-    const value = await getSetting(TELEGRAM_PROGRESS_INTERVAL_KEY, "5");
-    try {
-      cachedSeconds = normalizeTelegramProgressInterval(value);
-    } catch {
-      cachedSeconds = 5;
-    }
-    loadedAt = Date.now();
-  }
-  return cachedSeconds * 1e3;
-}
-async function setTelegramProgressInterval(value) {
-  const seconds = normalizeTelegramProgressInterval(value);
-  await setSetting(TELEGRAM_PROGRESS_INTERVAL_KEY, String(seconds));
-  cachedSeconds = seconds;
-  loadedAt = Date.now();
-}
-function startTelegramProgressTicker(refresh, interval = getTelegramProgressIntervalMs, schedule = setTimeout, cancel = clearTimeout) {
-  let stopped = false;
-  let timer;
-  let active2 = Promise.resolve();
-  const arm = async () => {
-    const delay = await interval();
-    if (stopped) return;
-    timer = schedule(() => {
-      active2 = (async () => {
-        try {
-          if (!stopped) await refresh();
-        } catch (error) {
-          console.warn("Telegram progress refresh failed:", error);
-        } finally {
-          if (!stopped) await arm();
-        }
-      })();
-    }, delay);
-    timer.unref?.();
-  };
-  active2 = arm();
-  return async () => {
-    stopped = true;
-    if (timer) cancel(timer);
-    await active2;
-  };
-}
-var TelegramProgressRegistry = class {
-  constructor(start = startTelegramProgressTicker) {
-    this.start = start;
-  }
-  start;
-  entries = /* @__PURE__ */ new Map();
-  acquire(key, refresh) {
-    let entry = this.entries.get(key);
-    if (!entry) {
-      const callbacks = /* @__PURE__ */ new Set();
-      entry = { callbacks, stop: this.start(async () => {
-        await [...callbacks].at(-1)?.();
-      }) };
-      this.entries.set(key, entry);
-    }
-    entry.callbacks.add(refresh);
-    const owned = entry;
-    let released = false;
-    return async () => {
-      if (released) return;
-      released = true;
-      owned.callbacks.delete(refresh);
-      if (owned.callbacks.size === 0) {
-        this.entries.delete(key);
-        await owned.stop();
-      }
-    };
-  }
-};
-var registries = /* @__PURE__ */ new WeakMap();
-function startSharedTelegramProgress(client2, chat, refresh) {
-  let registry = registries.get(client2);
-  if (!registry) {
-    registry = new TelegramProgressRegistry();
-    registries.set(client2, registry);
-  }
-  return registry.acquire(chat, refresh);
-}
-
-// src/services/telegramUpload.ts
-init_telegramState();
 
 // src/utils/fileUtils.ts
 import path13 from "path";
@@ -10091,7 +10569,7 @@ async function prefetchForwardedSourceMessages(userClient2, messages) {
 }
 
 // src/utils/telegramPathSettings.ts
-import { Api as Api8 } from "telegram";
+import { Api as Api10 } from "telegram";
 init_settings();
 
 // src/utils/telegramPathStateStore.ts
@@ -10296,18 +10774,18 @@ function buildTelegramPathStateLines(chatId, locale = DEFAULT_LOCALE) {
   ];
 }
 function buildPathSettingsKeyboard(_state, locale = DEFAULT_LOCALE) {
-  return new Api8.ReplyInlineMarkup({
+  return new Api10.ReplyInlineMarkup({
     rows: [
-      new Api8.KeyboardButtonRow({
+      new Api10.KeyboardButtonRow({
         buttons: [
-          new Api8.KeyboardButtonCallback({ text: t(locale, "path.button.setOnce"), data: Buffer.from("pr_help_once") }),
-          new Api8.KeyboardButtonCallback({ text: t(locale, "path.button.setSession"), data: Buffer.from("pr_help_session") })
+          new Api10.KeyboardButtonCallback({ text: t(locale, "path.button.setOnce"), data: Buffer.from("pr_help_once") }),
+          new Api10.KeyboardButtonCallback({ text: t(locale, "path.button.setSession"), data: Buffer.from("pr_help_session") })
         ]
       }),
-      new Api8.KeyboardButtonRow({
+      new Api10.KeyboardButtonRow({
         buttons: [
-          new Api8.KeyboardButtonCallback({ text: t(locale, "path.button.recent"), data: Buffer.from("pr_recent") }),
-          new Api8.KeyboardButtonCallback({ text: t(locale, "path.button.clear"), data: Buffer.from("pr_clear_custom") })
+          new Api10.KeyboardButtonCallback({ text: t(locale, "path.button.recent"), data: Buffer.from("pr_recent") }),
+          new Api10.KeyboardButtonCallback({ text: t(locale, "path.button.clear"), data: Buffer.from("pr_clear_custom") })
         ]
       })
     ]
@@ -12533,7 +13011,7 @@ async function cancelSilentTask(client2, chatId, taskId, fallbackMessageId, user
       ``,
       t(locale, "upload.taskCancelled.controlsRemoved")
     ].join("\n");
-    await safeEditMessage(client2, editChatId, { message: silentMsgId, text, buttons: new Api9.ReplyInlineMarkup({ rows: [] }) });
+    await safeEditMessage(client2, editChatId, { message: silentMsgId, text, buttons: new Api11.ReplyInlineMarkup({ rows: [] }) });
   }
   silentSessionMap.delete(chatIdStr);
   removeTaskControlScope(session?.taskId);
@@ -12602,11 +13080,11 @@ async function downloadAndSaveFile(client2, message, originalFileName, targetDir
           let writeOffset = workerIndex * TELEGRAM_DOWNLOAD_PART_SIZE;
           for await (const chunk of client2.iterDownload({
             file: media,
-            offset: bigInt(writeOffset),
+            offset: bigInt2(writeOffset),
             stride: TELEGRAM_DOWNLOAD_PART_SIZE * workers,
             chunkSize: TELEGRAM_DOWNLOAD_PART_SIZE,
             requestSize: TELEGRAM_DOWNLOAD_PART_SIZE,
-            fileSize: bigInt(totalSize)
+            fileSize: bigInt2(totalSize)
           })) {
             if (workerSignal.aborted) throw new Error("\u4E0B\u8F7D\u4EFB\u52A1\u5DF2\u505C\u6B62");
             if (writeOffset >= totalSize) break;
@@ -14111,71 +14589,7 @@ async function handleFileUpload(client2, event) {
   }
 }
 
-// src/services/telegramCommands.ts
-init_storage();
-
-// src/services/telegramDateRange.ts
-var DAY_MS = 24 * 60 * 60 * 1e3;
-var TELEGRAM_DATE_RANGE_WARNING_DAYS = Math.max(
-  1,
-  Number.parseInt(process.env.TELEGRAM_DATE_RANGE_WARNING_DAYS || "31", 10) || 31
-);
-function parseDateOnlyStrict(value, endOfDay = false) {
-  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!match) throw new Error("\u65E5\u671F\u683C\u5F0F\u5FC5\u987B\u662F YYYY-MM-DD");
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const date = new Date(Date.UTC(
-    year,
-    month - 1,
-    day,
-    endOfDay ? 23 : 0,
-    endOfDay ? 59 : 0,
-    endOfDay ? 59 : 0,
-    endOfDay ? 999 : 0
-  ));
-  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
-    throw new Error("\u8BF7\u8F93\u5165\u6709\u6548\u65E5\u671F\uFF08YYYY-MM-DD\uFF09");
-  }
-  return date;
-}
-function parseTelegramDateRange(startDateText, endDateText, options = {}) {
-  const startDate = parseDateOnlyStrict(startDateText);
-  const endDate = parseDateOnlyStrict(endDateText, true);
-  if (startDate > endDate) throw new Error("\u5F00\u59CB\u65E5\u671F\u4E0D\u80FD\u665A\u4E8E\u7ED3\u675F\u65E5\u671F");
-  const endStartOfDay = Date.UTC(endDate.getUTCFullYear(), endDate.getUTCMonth(), endDate.getUTCDate());
-  const dayCount = Math.floor((endStartOfDay - startDate.getTime()) / DAY_MS) + 1;
-  if (dayCount < 1) throw new Error("\u65E5\u671F\u8303\u56F4\u4E0D\u80FD\u4E3A\u7A7A");
-  const threshold = options.warningThresholdDays ?? TELEGRAM_DATE_RANGE_WARNING_DAYS;
-  return {
-    startDate,
-    endDate,
-    dayCount,
-    requiresLargeRangeConfirmation: dayCount > threshold
-  };
-}
-function telegramHistoryOffset(endDateIso, offsetId) {
-  if (offsetId !== 0) return {};
-  const end = new Date(endDateIso).getTime();
-  if (!Number.isFinite(end)) throw new Error("\u65E0\u6548\u7684\u4E0B\u8F7D\u7ED3\u675F\u65E5\u671F");
-  return { offsetDate: Math.floor(end / 1e3) + 1 };
-}
-
 // src/services/telegramChannelJobs.ts
-init_db();
-init_storage();
-import { Api as Api10 } from "telegram";
-import crypto17 from "node:crypto";
-import { getPeerId } from "telegram/Utils.js";
-
-// src/services/telegramChannelJobAdmission.ts
-function resolveChannelJobTargetSnapshot(explicitTarget, getActiveTarget) {
-  return explicitTarget ?? getActiveTarget();
-}
-
-// src/services/telegramChannelJobs.ts
-init_storageCooldown();
 init_settings();
 
 // src/utils/telegramBatchMediaFilter.ts
@@ -14863,8 +15277,8 @@ function telegramInviteErrorMessage(error, locale = DEFAULT_LOCALE) {
   return t(locale, "channels.errors.inviteResolutionFailed", { error: anyErr?.message || anyErr?.errorMessage || String(error) });
 }
 function assertJoinedPrivateInvite(invite, locale = DEFAULT_LOCALE) {
-  if (invite instanceof Api10.ChatInviteAlready) return;
-  if (invite instanceof Api10.ChatInvite) {
+  if (invite instanceof Api12.ChatInviteAlready) return;
+  if (invite instanceof Api12.ChatInvite) {
     throw new Error(t(locale, "channels.errors.inviteNotJoined"));
   }
 }
@@ -14878,7 +15292,7 @@ async function resolveTelegramSource(userClient2, sourceInput, locale = DEFAULT_
   }
   let invite;
   try {
-    invite = await userClient2.invoke(new Api10.messages.CheckChatInvite({ hash: inviteHash }));
+    invite = await userClient2.invoke(new Api12.messages.CheckChatInvite({ hash: inviteHash }));
   } catch (error) {
     throw new Error(telegramInviteErrorMessage(error, locale));
   }
@@ -15212,6 +15626,60 @@ async function createSubscriptionDownloadJob(input) {
     finished_at: null
   });
   return jobId;
+}
+async function createChannelSearchDownloadJob(input) {
+  const locale = input.locale || DEFAULT_LOCALE;
+  const ids = Array.from(new Set(input.messageIds.filter((id) => Number.isSafeInteger(id) && id > 0))).sort((left, right) => left - right);
+  if (ids.length === 0) throw new Error(t(locale, "channels.errors.noDownloadableMessages"));
+  const leased = input.preferredAccountId ? telegramUserClientPool.acquireAccount(input.preferredAccountId) : null;
+  const selected3 = leased || await selectTelegramDownloadAccount(input.source, { waitForCapacity: true });
+  if (!selected3) throw new Error(t(locale, "channels.errors.downloaderNotReady"));
+  let refs;
+  try {
+    const messages = (await selected3.client.getMessages(input.source, { ids })).filter(Boolean);
+    const downloadable = await filterConfiguredTelegramBatchMessages(await expandMessagesWithMediaGroups(selected3.client, input.source, messages));
+    refs = downloadable.map((message) => toChannelDownloadRef(input.source, message)).filter((ref) => Boolean(ref));
+    propagateTelegramDownloadGroupContext(refs);
+    if (input.fileNames) {
+      for (const ref of refs) {
+        const requested = input.fileNames[ref.id]?.trim();
+        if (!requested || !ref.fileInfo) continue;
+        ref.fileInfo = {
+          ...ref.fileInfo,
+          fileName: telegramDownloadFileName(requested, ref.fileInfo.fileName),
+          generatedName: false
+        };
+      }
+    }
+  } catch (error) {
+    await stopTelegramAccountForError(selected3.accountId, error).catch(() => void 0);
+    throw error;
+  } finally {
+    selected3.release();
+  }
+  if (refs.length === 0) throw new Error(t(locale, "channels.errors.sourceMessageUnavailable"));
+  const jobId = await createJob({
+    userId: input.userId ?? 0,
+    chatId: input.chatId === null || input.chatId === void 0 ? void 0 : String(input.chatId),
+    kind: "search_download",
+    source: input.source,
+    target: input.target ?? storageManager.getActiveTarget(),
+    params: {
+      source: input.source,
+      messageIds: ids,
+      ...input.preferredAccountId ? { preferredAccountId: input.preferredAccountId } : {}
+    }
+  });
+  await persistDownloadRefs(jobId, input.source, refs, input.folderOverride || null);
+  await updateJob(jobId, {
+    status: "pending",
+    scan_status: "done",
+    download_status: "pending",
+    total_count: refs.length,
+    error: null,
+    finished_at: null
+  });
+  return { jobId, totalCount: refs.length };
 }
 async function getJob(jobId) {
   const result = await query(`SELECT * FROM telegram_background_jobs WHERE id = $1`, [jobId]);
@@ -16748,6 +17216,15 @@ async function stopTelegramBackgroundWorkers(timeoutMs2 = 3e4) {
 }
 
 // src/services/telegramCommands.ts
+init_db();
+import { Api as Api15 } from "telegram";
+import { getPeerId as getPeerId2 } from "telegram/Utils.js";
+import checkDiskSpaceModule from "check-disk-space";
+import os2 from "os";
+import fs13 from "fs";
+import path20 from "path";
+init_telegramState();
+init_storage();
 init_settings();
 
 // src/services/orphanCleanup.ts
@@ -17862,8 +18339,8 @@ function aggregateLocalFolders(files, options) {
 }
 
 // src/services/telegramFolderBrowser.ts
-import { randomUUID as randomUUID3 } from "node:crypto";
-import { Api as Api11 } from "telegram";
+import { randomUUID as randomUUID4 } from "node:crypto";
+import { Api as Api13 } from "telegram";
 function folderEntries(files, folder) {
   const prefix = folder ? `${folder}/` : "";
   const folders = /* @__PURE__ */ new Set();
@@ -17899,10 +18376,10 @@ var TelegramFolderBrowser = class {
     const totalPages = Math.max(1, Math.ceil(combined.length / 10));
     page = Math.min(Math.max(0, page), totalPages - 1);
     const navigate = (text, target, targetPage = 0) => {
-      const token = randomUUID3().replaceAll("-", "");
+      const token = randomUUID4().replaceAll("-", "");
       this.links.set(token, { scope, folder: target, page: targetPage, expires: this.now() + 15 * 6e4 });
       if (this.links.size > 4e3) this.links.delete(this.links.keys().next().value);
-      return new Api11.KeyboardButtonCallback({ text, data: Buffer.from(`folders_${token}`) });
+      return new Api13.KeyboardButtonCallback({ text, data: Buffer.from(`folders_${token}`) });
     };
     const rows = [];
     const lines = [
@@ -17913,11 +18390,11 @@ var TelegramFolderBrowser = class {
     for (const entry of combined.slice(page * 10, (page + 1) * 10)) {
       if (entry.file) {
         const file = entry.file;
-        if (file.id && file.indexed !== false) rows.push(new Api11.KeyboardButtonRow({ buttons: [new Api11.KeyboardButtonCallback({ text: `\u{1F4C4} ${file.name.slice(0, 38)}`, data: Buffer.from(`fb_detail_${file.id}`) })] }));
+        if (file.id && file.indexed !== false) rows.push(new Api13.KeyboardButtonRow({ buttons: [new Api13.KeyboardButtonCallback({ text: `\u{1F4C4} ${file.name.slice(0, 38)}`, data: Buffer.from(`fb_detail_${file.id}`) })] }));
         else lines.push(`\u{1F4C4} ${file.name}`);
       } else {
         const name = entry.folder.split("/").at(-1);
-        rows.push(new Api11.KeyboardButtonRow({ buttons: [
+        rows.push(new Api13.KeyboardButtonRow({ buttons: [
           navigate(`\u{1F4C2} ${name.slice(0, 32)}`, entry.folder)
         ] }));
       }
@@ -17926,33 +18403,33 @@ var TelegramFolderBrowser = class {
     const paging = [];
     if (page > 0) paging.push(navigate(t(locale, "folderBrowser.previous"), folder, page - 1));
     if (page + 1 < totalPages) paging.push(navigate(t(locale, "folderBrowser.next"), folder, page + 1));
-    if (paging.length) rows.push(new Api11.KeyboardButtonRow({ buttons: paging }));
+    if (paging.length) rows.push(new Api13.KeyboardButtonRow({ buttons: paging }));
     const navigation = [];
     if (folder) navigation.push(
       navigate(t(locale, "folderBrowser.parent"), folder.split("/").slice(0, -1).join("/")),
       navigate(t(locale, "folderBrowser.root"), "")
     );
     navigation.push(navigate(t(locale, "folderBrowser.refresh"), folder, page));
-    rows.push(new Api11.KeyboardButtonRow({ buttons: navigation }));
-    return { message: lines.join("\n"), buttons: new Api11.ReplyInlineMarkup({ rows }), parseMode: false };
+    rows.push(new Api13.KeyboardButtonRow({ buttons: navigation }));
+    return { message: lines.join("\n"), buttons: new Api13.ReplyInlineMarkup({ rows }), parseMode: false };
   }
 };
 
 // src/services/telegramFileCopyKeyboard.ts
-import { Api as Api12 } from "telegram";
+import { Api as Api14 } from "telegram";
 function buildTelegramFileCopyKeyboard(files, locale = DEFAULT_LOCALE) {
   if (!files.length) return void 0;
-  return new Api12.ReplyInlineMarkup({ rows: files.slice(0, 12).map((file) => {
+  return new Api14.ReplyInlineMarkup({ rows: files.slice(0, 12).map((file) => {
     const buttons = [];
-    if (file.folder) buttons.push(new Api12.KeyboardButtonCopy({
+    if (file.folder) buttons.push(new Api14.KeyboardButtonCopy({
       text: `\u{1F4CB} ${file.folder.split("/").at(-1).slice(0, 38)}`,
       copyText: file.folder.split("/").at(-1)
     }));
-    if (file.id) buttons.push(new Api12.KeyboardButtonCallback({
+    if (file.id) buttons.push(new Api14.KeyboardButtonCallback({
       text: `${t(locale, "fileBrowser.detail")} \xB7 ${file.name.slice(0, 30)}`,
       data: Buffer.from(`fb_detail_${file.id}`)
     }));
-    return new Api12.KeyboardButtonRow({ buttons });
+    return new Api14.KeyboardButtonRow({ buttons });
   }).filter((row) => row.buttons.length > 0) });
 }
 
@@ -17970,9 +18447,9 @@ var pendingStorageClearSnapshots = /* @__PURE__ */ new Map();
 var pendingBulkTaskCancellations = /* @__PURE__ */ new Map();
 var destructiveConfirmations = new DestructiveConfirmationStore();
 function buildFileActionKeyboard(file, locale = DEFAULT_LOCALE) {
-  return new Api13.ReplyInlineMarkup({
-    rows: [...buildTelegramFileCopyKeyboard([{ name: String(file.name), folder: file.folder }], locale)?.rows || [], ...buildTelegramFileActionRows(file, locale).map((row) => new Api13.KeyboardButtonRow({
-      buttons: row.map((button) => new Api13.KeyboardButtonCallback({ text: button.text, data: Buffer.from(button.data) }))
+  return new Api15.ReplyInlineMarkup({
+    rows: [...buildTelegramFileCopyKeyboard([{ name: String(file.name), folder: file.folder }], locale)?.rows || [], ...buildTelegramFileActionRows(file, locale).map((row) => new Api15.KeyboardButtonRow({
+      buttons: row.map((button) => new Api15.KeyboardButtonCallback({ text: button.text, data: Buffer.from(button.data) }))
     }))]
   });
 }
@@ -17980,21 +18457,21 @@ function buildFileSearchKeyboard(files, locale = DEFAULT_LOCALE) {
   return buildTelegramFileCopyKeyboard(files.slice(0, 8), locale);
 }
 function buildDeleteConfirmKeyboard(confirmId, locale = DEFAULT_LOCALE) {
-  return new Api13.ReplyInlineMarkup({
-    rows: [new Api13.KeyboardButtonRow({
+  return new Api15.ReplyInlineMarkup({
+    rows: [new Api15.KeyboardButtonRow({
       buttons: [
-        new Api13.KeyboardButtonCallback({ text: t(locale, "commands.deleteConfirm"), data: Buffer.from(`del_confirm_${confirmId}`) }),
-        new Api13.KeyboardButtonCallback({ text: t(locale, "common.cancel"), data: Buffer.from(`del_cancel_${confirmId}`) })
+        new Api15.KeyboardButtonCallback({ text: t(locale, "commands.deleteConfirm"), data: Buffer.from(`del_confirm_${confirmId}`) }),
+        new Api15.KeyboardButtonCallback({ text: t(locale, "common.cancel"), data: Buffer.from(`del_cancel_${confirmId}`) })
       ]
     })]
   });
 }
 function buildBulkTaskCancelKeyboard(confirmId, locale = DEFAULT_LOCALE) {
-  return new Api13.ReplyInlineMarkup({
-    rows: [new Api13.KeyboardButtonRow({
+  return new Api15.ReplyInlineMarkup({
+    rows: [new Api15.KeyboardButtonRow({
       buttons: [
-        new Api13.KeyboardButtonCallback({ text: t(locale, "commands.bulkConfirm"), data: Buffer.from(`bulk_task_confirm_${confirmId}`) }),
-        new Api13.KeyboardButtonCallback({ text: t(locale, "common.back"), data: Buffer.from(`bulk_task_cancel_${confirmId}`) })
+        new Api15.KeyboardButtonCallback({ text: t(locale, "commands.bulkConfirm"), data: Buffer.from(`bulk_task_confirm_${confirmId}`) }),
+        new Api15.KeyboardButtonCallback({ text: t(locale, "common.back"), data: Buffer.from(`bulk_task_cancel_${confirmId}`) })
       ]
     })]
   });
@@ -18009,29 +18486,29 @@ async function getCurrentDownloadWorkers() {
 }
 function buildDownloadWorkersKeyboard(current3, confirmValue, locale = DEFAULT_LOCALE) {
   if (confirmValue) {
-    return new Api13.ReplyInlineMarkup({
+    return new Api15.ReplyInlineMarkup({
       rows: [
-        new Api13.KeyboardButtonRow({
+        new Api15.KeyboardButtonRow({
           buttons: [
-            new Api13.KeyboardButtonCallback({ text: t(locale, "commands.auto135", { value0: `\u26A0\uFE0F ${confirmValue}` }), data: Buffer.from(`dw_confirm_${confirmValue}`) }),
-            new Api13.KeyboardButtonCallback({ text: t(locale, "common.cancel"), data: Buffer.from("dw_cancel") })
+            new Api15.KeyboardButtonCallback({ text: t(locale, "commands.auto135", { value0: `\u26A0\uFE0F ${confirmValue}` }), data: Buffer.from(`dw_confirm_${confirmValue}`) }),
+            new Api15.KeyboardButtonCallback({ text: t(locale, "common.cancel"), data: Buffer.from("dw_cancel") })
           ]
         })
       ]
     });
   }
-  return new Api13.ReplyInlineMarkup({
+  return new Api15.ReplyInlineMarkup({
     rows: [
-      new Api13.KeyboardButtonRow({
+      new Api15.KeyboardButtonRow({
         buttons: [
-          new Api13.KeyboardButtonCallback({ text: `${current3 === 4 ? "\u2705 " : ""}4`, data: Buffer.from("dw_set_4") }),
-          new Api13.KeyboardButtonCallback({ text: `${current3 === 8 ? "\u2705 " : ""}8`, data: Buffer.from("dw_set_8") })
+          new Api15.KeyboardButtonCallback({ text: `${current3 === 4 ? "\u2705 " : ""}4`, data: Buffer.from("dw_set_4") }),
+          new Api15.KeyboardButtonCallback({ text: `${current3 === 8 ? "\u2705 " : ""}8`, data: Buffer.from("dw_set_8") })
         ]
       }),
-      new Api13.KeyboardButtonRow({
+      new Api15.KeyboardButtonRow({
         buttons: [
-          new Api13.KeyboardButtonCallback({ text: `${current3 === 12 ? "\u2705 " : ""}12 \u26A0\uFE0F`, data: Buffer.from("dw_set_12") }),
-          new Api13.KeyboardButtonCallback({ text: `${current3 === 16 ? "\u2705 " : ""}16 \u26A0\uFE0F`, data: Buffer.from("dw_set_16") })
+          new Api15.KeyboardButtonCallback({ text: `${current3 === 12 ? "\u2705 " : ""}12 \u26A0\uFE0F`, data: Buffer.from("dw_set_12") }),
+          new Api15.KeyboardButtonCallback({ text: `${current3 === 16 ? "\u2705 " : ""}16 \u26A0\uFE0F`, data: Buffer.from("dw_set_16") })
         ]
       })
     ]
@@ -18039,14 +18516,14 @@ function buildDownloadWorkersKeyboard(current3, confirmValue, locale = DEFAULT_L
 }
 function buildStorageMaintenanceKeyboard(localFileCount, confirmationToken, locale = DEFAULT_LOCALE) {
   if (localFileCount <= 0) return void 0;
-  return new Api13.ReplyInlineMarkup({
+  return new Api15.ReplyInlineMarkup({
     rows: [
-      new Api13.KeyboardButtonRow({
+      new Api15.KeyboardButtonRow({
         buttons: confirmationToken ? [
-          new Api13.KeyboardButtonCallback({ text: t(locale, "commands.clearLocalConfirm"), data: Buffer.from(`storage_clear_confirm_${confirmationToken}`) }),
-          new Api13.KeyboardButtonCallback({ text: t(locale, "common.cancel"), data: Buffer.from(`storage_clear_cancel_${confirmationToken}`) })
+          new Api15.KeyboardButtonCallback({ text: t(locale, "commands.clearLocalConfirm"), data: Buffer.from(`storage_clear_confirm_${confirmationToken}`) }),
+          new Api15.KeyboardButtonCallback({ text: t(locale, "common.cancel"), data: Buffer.from(`storage_clear_cancel_${confirmationToken}`) })
         ] : [
-          new Api13.KeyboardButtonCallback({ text: t(locale, "commands.clearLocalButton", { count: localFileCount }), data: Buffer.from("storage_clear_ask") })
+          new Api15.KeyboardButtonCallback({ text: t(locale, "commands.clearLocalButton", { count: localFileCount }), data: Buffer.from("storage_clear_ask") })
         ]
       })
     ]
@@ -18067,24 +18544,24 @@ function buildStorageAccountKeyboard(accounts, activeAccountId, locale = DEFAULT
     const isActive = account.is_active || account.id === activeAccountId;
     const providerLabel = getProviderDisplayName(account.type).replace(/^[^\p{L}\p{N}]+/u, "").trim();
     const accountName = shortenStorageAccountName(account.name || t(locale, "commands.accountUnnamed"));
-    return new Api13.KeyboardButtonRow({
-      buttons: [new Api13.KeyboardButtonCallback({
+    return new Api15.KeyboardButtonRow({
+      buttons: [new Api15.KeyboardButtonCallback({
         text: `${isActive ? "\u2705" : "\u2B1C"} ${providerLabel} \xB7 ${accountName}`,
         data: Buffer.from(`storage_switch_${account.id}`)
       })]
     });
   });
-  return new Api13.ReplyInlineMarkup({
+  return new Api15.ReplyInlineMarkup({
     rows: [
-      new Api13.KeyboardButtonRow({
-        buttons: [new Api13.KeyboardButtonCallback({
+      new Api15.KeyboardButtonRow({
+        buttons: [new Api15.KeyboardButtonCallback({
           text: `${!activeAccountId ? "\u2705" : "\u2B1C"} \u{1F4BE} ${t(locale, "commands.localStorage")}`,
           data: Buffer.from("storage_switch_local")
         })]
       }),
       ...accountButtons,
-      new Api13.KeyboardButtonRow({
-        buttons: [new Api13.KeyboardButtonCallback({ text: `\u{1F504} ${t(locale, "commands.refreshList")}`, data: Buffer.from("storage_switch_refresh") })]
+      new Api15.KeyboardButtonRow({
+        buttons: [new Api15.KeyboardButtonCallback({ text: `\u{1F504} ${t(locale, "commands.refreshList")}`, data: Buffer.from("storage_switch_refresh") })]
       })
     ]
   });
@@ -18137,7 +18614,7 @@ async function editStorageSwitchMessage(client2, update, toast) {
       throw error;
     }
   }
-  await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: toast }));
+  await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: toast }));
 }
 async function scanLocalDownloadFiles() {
   const baseDir = path20.resolve(UPLOAD_DIR3);
@@ -18189,29 +18666,29 @@ async function getCurrentFileConcurrency() {
 }
 function buildFileConcurrencyKeyboard(current3, confirmValue, locale = DEFAULT_LOCALE) {
   if (confirmValue) {
-    return new Api13.ReplyInlineMarkup({
+    return new Api15.ReplyInlineMarkup({
       rows: [
-        new Api13.KeyboardButtonRow({
+        new Api15.KeyboardButtonRow({
           buttons: [
-            new Api13.KeyboardButtonCallback({ text: t(locale, "commands.auto145", { value0: `\u26A0\uFE0F ${confirmValue}` }), data: Buffer.from(`fc_confirm_${confirmValue}`) }),
-            new Api13.KeyboardButtonCallback({ text: t(locale, "common.cancel"), data: Buffer.from("fc_cancel") })
+            new Api15.KeyboardButtonCallback({ text: t(locale, "commands.auto145", { value0: `\u26A0\uFE0F ${confirmValue}` }), data: Buffer.from(`fc_confirm_${confirmValue}`) }),
+            new Api15.KeyboardButtonCallback({ text: t(locale, "common.cancel"), data: Buffer.from("fc_cancel") })
           ]
         })
       ]
     });
   }
-  return new Api13.ReplyInlineMarkup({
+  return new Api15.ReplyInlineMarkup({
     rows: [
-      new Api13.KeyboardButtonRow({
+      new Api15.KeyboardButtonRow({
         buttons: [
-          new Api13.KeyboardButtonCallback({ text: `${current3 === 1 ? "\u2705 " : ""}1`, data: Buffer.from("fc_set_1") }),
-          new Api13.KeyboardButtonCallback({ text: `${current3 === 2 ? "\u2705 " : ""}2`, data: Buffer.from("fc_set_2") })
+          new Api15.KeyboardButtonCallback({ text: `${current3 === 1 ? "\u2705 " : ""}1`, data: Buffer.from("fc_set_1") }),
+          new Api15.KeyboardButtonCallback({ text: `${current3 === 2 ? "\u2705 " : ""}2`, data: Buffer.from("fc_set_2") })
         ]
       }),
-      new Api13.KeyboardButtonRow({
+      new Api15.KeyboardButtonRow({
         buttons: [
-          new Api13.KeyboardButtonCallback({ text: `${current3 === 3 ? "\u2705 " : ""}3`, data: Buffer.from("fc_set_3") }),
-          new Api13.KeyboardButtonCallback({ text: `${current3 === 4 ? "\u2705 " : ""}4 \u26A0\uFE0F`, data: Buffer.from("fc_set_4") })
+          new Api15.KeyboardButtonCallback({ text: `${current3 === 3 ? "\u2705 " : ""}3`, data: Buffer.from("fc_set_3") }),
+          new Api15.KeyboardButtonCallback({ text: `${current3 === 4 ? "\u2705 " : ""}4 \u26A0\uFE0F`, data: Buffer.from("fc_set_4") })
         ]
       })
     ]
@@ -18240,12 +18717,12 @@ async function getPathCenterState() {
   return { automaticBySource: true, automaticByType: true };
 }
 function buildDuplicateModeKeyboard(mode, locale = DEFAULT_LOCALE) {
-  return new Api13.ReplyInlineMarkup({
+  return new Api15.ReplyInlineMarkup({
     rows: [
-      new Api13.KeyboardButtonRow({
+      new Api15.KeyboardButtonRow({
         buttons: [
-          new Api13.KeyboardButtonCallback({ text: t(locale, "commands.auto011", { value0: mode === "skip" ? "\u2705" : "\u2B1C" }), data: Buffer.from("dm_set_skip") }),
-          new Api13.KeyboardButtonCallback({ text: t(locale, "commands.auto012", { value0: mode === "copy" ? "\u2705" : "\u2B1C" }), data: Buffer.from("dm_set_copy") })
+          new Api15.KeyboardButtonCallback({ text: t(locale, "commands.auto011", { value0: mode === "skip" ? "\u2705" : "\u2B1C" }), data: Buffer.from("dm_set_skip") }),
+          new Api15.KeyboardButtonCallback({ text: t(locale, "commands.auto012", { value0: mode === "copy" ? "\u2705" : "\u2B1C" }), data: Buffer.from("dm_set_copy") })
         ]
       })
     ]
@@ -18268,12 +18745,12 @@ async function getCleanupEnabledSetting() {
   return isOn(value, false);
 }
 function buildCleanupSettingsKeyboard(enabled, locale = DEFAULT_LOCALE) {
-  return new Api13.ReplyInlineMarkup({
+  return new Api15.ReplyInlineMarkup({
     rows: [
-      new Api13.KeyboardButtonRow({
+      new Api15.KeyboardButtonRow({
         buttons: [
-          new Api13.KeyboardButtonCallback({ text: t(locale, "commands.auto018", { value0: !enabled ? "\u2705" : "\u2B1C" }), data: Buffer.from("cs_set_off") }),
-          new Api13.KeyboardButtonCallback({ text: t(locale, "commands.auto019", { value0: enabled ? "\u2705" : "\u2B1C" }), data: Buffer.from("cs_set_on") })
+          new Api15.KeyboardButtonCallback({ text: t(locale, "commands.auto018", { value0: !enabled ? "\u2705" : "\u2B1C" }), data: Buffer.from("cs_set_off") }),
+          new Api15.KeyboardButtonCallback({ text: t(locale, "commands.auto019", { value0: enabled ? "\u2705" : "\u2B1C" }), data: Buffer.from("cs_set_on") })
         ]
       })
     ]
@@ -18309,9 +18786,9 @@ async function handleHelp(message, buttons, locale) {
   await message.reply({ message: buildHelp(locale || await getTelegramUserLocaleOrDefault(message.senderId?.toJSNumber() || 0)), buttons });
 }
 function buildNotificationSettingsKeyboard(current3, locale = DEFAULT_LOCALE) {
-  return new Api13.ReplyInlineMarkup({
-    rows: buildNotificationSettingsButtonRows(current3, locale).map((row) => new Api13.KeyboardButtonRow({
-      buttons: row.map((button) => new Api13.KeyboardButtonCallback({
+  return new Api15.ReplyInlineMarkup({
+    rows: buildNotificationSettingsButtonRows(current3, locale).map((row) => new Api15.KeyboardButtonRow({
+      buttons: row.map((button) => new Api15.KeyboardButtonCallback({
         text: button.text,
         data: Buffer.from(button.data)
       }))
@@ -18357,7 +18834,7 @@ ${t(resolvedLocale, "commands.notificationsHint")}`
 async function handleNotificationsCallback(client2, update, data) {
   const userId = update.userId.toJSNumber();
   if (!await isAuthenticatedAsync(userId)) {
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({
       queryId: update.queryId,
       message: MSG.AUTH_REQUIRED,
       alert: true
@@ -18372,7 +18849,7 @@ async function handleNotificationsCallback(client2, update, data) {
     const current3 = await getTelegramNotificationPreferences(userId, chatId);
     const next = updateNotificationPreference(current3, args, locale);
     if (JSON.stringify(next) === JSON.stringify(current3)) {
-      await client2.invoke(new Api13.messages.SetBotCallbackAnswer({
+      await client2.invoke(new Api15.messages.SetBotCallbackAnswer({
         queryId: update.queryId,
         message: t(locale, "commands.alreadyCurrent")
       }));
@@ -18388,12 +18865,12 @@ async function handleNotificationsCallback(client2, update, data) {
       text: buildNotificationSettingsText(saved, locale),
       buttons: buildNotificationSettingsKeyboard(saved, locale)
     });
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({
       queryId: update.queryId,
       message: t(locale, "commands.notificationsUpdated")
     }));
   } catch (error) {
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({
       queryId: update.queryId,
       message: t(locale, "commands.settingsFailed", { error: error.message }),
       alert: true
@@ -18485,14 +18962,14 @@ async function handleStorage(message, locale) {
   }
 }
 function buildTargetKeyboard(locale = DEFAULT_LOCALE) {
-  return new Api13.ReplyInlineMarkup({
+  return new Api15.ReplyInlineMarkup({
     rows: [
-      new Api13.KeyboardButtonRow({ buttons: [
-        new Api13.KeyboardButtonCallback({ text: t(locale, "commands.targetNextButton"), data: Buffer.from("target_once_active") }),
-        new Api13.KeyboardButtonCallback({ text: t(locale, "commands.targetSessionButton"), data: Buffer.from("target_session_active") })
+      new Api15.KeyboardButtonRow({ buttons: [
+        new Api15.KeyboardButtonCallback({ text: t(locale, "commands.targetNextButton"), data: Buffer.from("target_once_active") }),
+        new Api15.KeyboardButtonCallback({ text: t(locale, "commands.targetSessionButton"), data: Buffer.from("target_session_active") })
       ] }),
-      new Api13.KeyboardButtonRow({ buttons: [
-        new Api13.KeyboardButtonCallback({ text: t(locale, "commands.targetClearButton"), data: Buffer.from("target_clear") })
+      new Api15.KeyboardButtonRow({ buttons: [
+        new Api15.KeyboardButtonCallback({ text: t(locale, "commands.targetClearButton"), data: Buffer.from("target_clear") })
       ] })
     ]
   });
@@ -18560,19 +19037,19 @@ async function handleTargetCallback(client2, update, data) {
   const userId = update.userId.toJSNumber();
   const locale = await getTelegramUserLocaleOrDefault(userId);
   if (!await isAuthenticatedAsync(userId)) {
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
     return;
   }
   const chatId = getCallbackChatKey(update);
   if (data === "target_clear") {
     await clearTelegramTargetState(chatId);
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.targetRestored") }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.targetRestored") }));
   } else {
     const mode = data === "target_once_active" ? "once" : "session";
     const active3 = storageManager.getActiveTarget();
     const expiresAt = new Date(Date.now() + (mode === "once" ? 24 * 60 * 60 * 1e3 : 7 * 24 * 60 * 60 * 1e3));
     await setTelegramTargetState(void 0, chatId, mode, active3.provider.name, active3.accountId, expiresAt);
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({
       queryId: update.queryId,
       message: t(locale, mode === "once" ? "commands.targetNextSet" : "commands.targetSessionSet")
     }));
@@ -18609,7 +19086,7 @@ async function handleStorageSwitchCallback(client2, update, data) {
   const userId = update.userId.toJSNumber();
   const locale = await getTelegramUserLocaleOrDefault(userId);
   if (!await isAuthenticatedAsync(userId)) {
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
     return;
   }
   try {
@@ -18619,7 +19096,7 @@ async function handleStorageSwitchCallback(client2, update, data) {
     }
     const accountId = data.replace(/^storage_switch_/, "");
     if (!accountId) {
-      await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.storageInvalid"), alert: true }));
+      await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.storageInvalid"), alert: true }));
       return;
     }
     if (accountId === "local") {
@@ -18645,13 +19122,13 @@ async function handleStorageSwitchCallback(client2, update, data) {
     await editStorageSwitchMessage(client2, update, t(locale, "commands.storageSwitched", { name: selected3.name || getProviderDisplayName(selected3.type) }));
   } catch (error) {
     console.error("\u{1F916} \u5207\u6362\u5B58\u50A8\u6E90\u5931\u8D25:", error);
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.storageSwitchError", { error: error.message }), alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.storageSwitchError", { error: error.message }), alert: true }));
   }
 }
 async function handleStorageCleanupCallback(client2, update, data) {
   const userId = update.userId.toJSNumber();
   if (!await isAuthenticatedAsync(userId)) {
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
     return;
   }
   try {
@@ -18667,7 +19144,7 @@ async function handleStorageCleanupCallback(client2, update, data) {
         action: "clear_local_storage"
       });
       if (!cancelled) {
-        await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u6E05\u7406\u786E\u8BA4\u65E0\u6548\u6216\u5DF2\u8FC7\u671F", alert: true }));
+        await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u6E05\u7406\u786E\u8BA4\u65E0\u6548\u6216\u5DF2\u8FC7\u671F", alert: true }));
         return;
       }
       pendingStorageClearSnapshots.delete(tokenMatch[2]);
@@ -18676,7 +19153,7 @@ async function handleStorageCleanupCallback(client2, update, data) {
         text: stats.count > 0 ? `\u5DF2\u53D6\u6D88\u6E05\u7406\u3002\u5F53\u524D\u672C\u5730\u4E0B\u8F7D\u6587\u4EF6\uFF1A${stats.count} \u4E2A\uFF0C\u5360\u7528 ${formatBytes(stats.totalSize)}\u3002` : "\u5DF2\u53D6\u6D88\u6E05\u7406\u3002\u5F53\u524D\u6CA1\u6709\u672C\u5730\u4E0B\u8F7D\u6587\u4EF6\u3002",
         buttons: buildStorageMaintenanceKeyboard(stats.count)
       });
-      await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u5DF2\u53D6\u6D88" }));
+      await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u5DF2\u53D6\u6D88" }));
       return;
     }
     if (data === "storage_clear_ask") {
@@ -18704,7 +19181,7 @@ async function handleStorageCleanupCallback(client2, update, data) {
         ].join("\n"),
         buttons: buildStorageMaintenanceKeyboard(stats.count, confirmationToken)
       });
-      await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u9700\u8981\u4E8C\u6B21\u786E\u8BA4" }));
+      await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u9700\u8981\u4E8C\u6B21\u786E\u8BA4" }));
       return;
     }
     if (tokenMatch?.[1] === "confirm") {
@@ -18717,7 +19194,7 @@ async function handleStorageCleanupCallback(client2, update, data) {
       const snapshot = pendingStorageClearSnapshots.get(tokenMatch[2]);
       pendingStorageClearSnapshots.delete(tokenMatch[2]);
       if (consumed.status !== "ok" || !snapshot) {
-        await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u6E05\u7406\u786E\u8BA4\u65E0\u6548\u3001\u5DF2\u8FC7\u671F\u6216\u5DF2\u4F7F\u7528", alert: true }));
+        await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u6E05\u7406\u786E\u8BA4\u65E0\u6548\u3001\u5DF2\u8FC7\u671F\u6216\u5DF2\u4F7F\u7528", alert: true }));
         return;
       }
       let deletedCount = 0;
@@ -18756,15 +19233,15 @@ async function handleStorageCleanupCallback(client2, update, data) {
         ].join("\n"),
         buttons: buildStorageMaintenanceKeyboard(after.count)
       });
-      await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: `\u5DF2\u5220\u9664 ${deletedCount} \u4E2A\u6587\u4EF6` }));
+      await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: `\u5DF2\u5220\u9664 ${deletedCount} \u4E2A\u6587\u4EF6` }));
       return;
     }
     if (data.startsWith("storage_clear_confirm") || data.startsWith("storage_clear_cancel")) {
-      await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u65E7\u6E05\u7406\u6309\u94AE\u5DF2\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u53D1\u9001 /storage", alert: true }));
+      await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u65E7\u6E05\u7406\u6309\u94AE\u5DF2\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u53D1\u9001 /storage", alert: true }));
     }
   } catch (error) {
     console.error("\u{1F916} \u6E05\u7406\u672C\u5730\u4E0B\u8F7D\u6587\u4EF6\u5931\u8D25:", error);
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: `\u6E05\u7406\u5931\u8D25: ${error.message}`, alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: `\u6E05\u7406\u5931\u8D25: ${error.message}`, alert: true }));
   }
 }
 async function handleFind(message, args = [], locale) {
@@ -18823,13 +19300,13 @@ async function handleList(message, _args, locale) {
 async function handleTelegramFolderCallback(client2, update, data) {
   const userId = update.userId.toJSNumber();
   if (!await isAuthenticatedAsync(userId)) {
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
     return;
   }
   const locale = await getTelegramUserLocaleOrDefault(userId);
   const scope = folderBrowseScope(getCallbackChatKey(update), userId);
   const state = folderBrowser.resolve(data.slice("folders_".length), scope);
-  await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, ...state ? {} : { message: t(locale, "folderBrowser.expired"), alert: true } }));
+  await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, ...state ? {} : { message: t(locale, "folderBrowser.expired"), alert: true } }));
   if (!state) return;
   try {
     const view = folderBrowser.render(await loadFolderBrowseFiles(), scope, locale, state.folder, state.page);
@@ -18843,52 +19320,52 @@ async function handleTelegramFileBrowserCallback(client2, update, data) {
   const actorId = update.userId.toJSNumber();
   const locale = await getTelegramUserLocaleOrDefault(actorId);
   if (!await isAuthenticatedAsync(actorId)) {
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
     return;
   }
   const parsed = parseTelegramFileCallback(data);
   if (!parsed) return;
   const file = await getScopedFileById(parsed.fileId);
   if (!file) {
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.fileUnavailable"), alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.fileUnavailable"), alert: true }));
     return;
   }
   const chatId = getCallbackChatKey(update);
   const messageId = Number(update.msgId);
   if (parsed.action === "detail") {
     await client2.editMessage(update.peer, { message: messageId, text: buildTelegramFileDetail(file, locale), buttons: buildFileActionKeyboard(file, locale) });
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.fileDetail") }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.fileDetail") }));
     return;
   }
   if (parsed.action === "copy") {
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: String(file.id), alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: String(file.id), alert: true }));
     return;
   }
   if (parsed.action === "favorite") {
     await updateScopedFileById(String(file.id), "is_favorite = $1, updated_at = NOW()", [!file.is_favorite]);
     file.is_favorite = !file.is_favorite;
     await client2.editMessage(update.peer, { message: messageId, text: buildTelegramFileDetail(file, locale), buttons: buildFileActionKeyboard(file, locale) });
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, file.is_favorite ? "commands.fileFavorited" : "commands.fileUnfavorited") }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, file.is_favorite ? "commands.fileFavorited" : "commands.fileUnfavorited") }));
     return;
   }
   if (parsed.action === "link") {
     const capabilities = buildStorageCapabilities(String(file.source));
     if (!capabilities.share && String(file.source) !== "local") {
-      await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.fileShareUnsupported"), alert: true }));
+      await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.fileShareUnsupported"), alert: true }));
       return;
     }
     const relative = getSignedUrl(String(file.id), "download", 3600);
     const base = (process.env.VITE_API_URL || process.env.OAUTH_CALLBACK_BASE_URL || "").replace(/\/$/, "");
     const link = base ? `${base}${relative}` : relative;
     await client2.sendMessage(update.peer, { message: t(locale, "commands.fileSignedLink", { link }) });
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.fileLinkCreated") }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.fileLinkCreated") }));
     return;
   }
   if (parsed.action === "move" || parsed.action === "rename") {
     const key = `${actorId}:${chatId}`;
     pendingTelegramFileMutations.set(key, { actorId, chatId, messageId, fileId: String(file.id), action: parsed.action, expiresAt: Date.now() + 5 * 60 * 1e3 });
     await client2.sendMessage(update.peer, { message: t(locale, parsed.action === "move" ? "commands.fileMovePrompt" : "commands.fileRenamePrompt") });
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, parsed.action === "move" ? "commands.fileAwaitFolder" : "commands.fileAwaitName") }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, parsed.action === "move" ? "commands.fileAwaitFolder" : "commands.fileAwaitName") }));
     return;
   }
   const sent = await client2.sendMessage(update.peer, {
@@ -18897,7 +19374,7 @@ async function handleTelegramFileBrowserCallback(client2, update, data) {
   const confirmId = destructiveConfirmations.issue({ actorId, chatId, messageId: sent.id, action: "delete_file", objectId: String(file.id) });
   pendingDeleteConfirmations.set(confirmId, { fileId: String(file.id), name: String(file.name), size: Number(file.size || 0), selector: String(file.id), actorId, chatId, messageId: sent.id });
   await sent.edit({ text: sent.message, buttons: buildDeleteConfirmKeyboard(confirmId, locale) });
-  await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.confirmRequired") }));
+  await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.confirmRequired") }));
 }
 async function applyPendingTelegramFileMutation(message, actorId, input) {
   const locale = await getTelegramUserLocaleOrDefault(actorId);
@@ -19016,7 +19493,7 @@ async function handleDeleteConfirmCallback(client2, update, data) {
   const userId = update.userId.toJSNumber();
   const locale = await getTelegramUserLocaleOrDefault(userId);
   if (!await isAuthenticatedAsync(userId)) {
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
     return;
   }
   const match = data.match(/^del_(confirm|cancel)_(.+)$/);
@@ -19024,7 +19501,7 @@ async function handleDeleteConfirmCallback(client2, update, data) {
   const [, action, confirmId] = match;
   const pending = pendingDeleteConfirmations.get(confirmId);
   if (!pending) {
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.deleteExpired"), alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.deleteExpired"), alert: true }));
     return;
   }
   const binding = {
@@ -19036,17 +19513,17 @@ async function handleDeleteConfirmCallback(client2, update, data) {
   };
   if (action === "cancel") {
     if (!destructiveConfirmations.cancel(confirmId, binding)) {
-      await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.deleteNotOwner"), alert: true }));
+      await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.deleteNotOwner"), alert: true }));
       return;
     }
     pendingDeleteConfirmations.delete(confirmId);
-    await client2.editMessage(update.peer, { message: Number(update.msgId), text: t(locale, "commands.deleteCancelled", { name: pending.name }), buttons: new Api13.ReplyInlineMarkup({ rows: [] }) });
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.cancelled") }));
+    await client2.editMessage(update.peer, { message: Number(update.msgId), text: t(locale, "commands.deleteCancelled", { name: pending.name }), buttons: new Api15.ReplyInlineMarkup({ rows: [] }) });
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.cancelled") }));
     return;
   }
   const consumed = destructiveConfirmations.consume(confirmId, binding);
   if (consumed.status !== "ok") {
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.deleteInvalid"), alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.deleteInvalid"), alert: true }));
     return;
   }
   pendingDeleteConfirmations.delete(confirmId);
@@ -19056,28 +19533,28 @@ async function handleDeleteConfirmCallback(client2, update, data) {
     const file = result.rows[0];
     if (!file) {
       pendingDeleteConfirmations.delete(confirmId);
-      await client2.editMessage(update.peer, { message: Number(update.msgId), text: `\u274C ${t(locale, "commands.fileUnavailable")}.`, buttons: new Api13.ReplyInlineMarkup({ rows: [] }) });
-      await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.fileMissingShort"), alert: true }));
+      await client2.editMessage(update.peer, { message: Number(update.msgId), text: `\u274C ${t(locale, "commands.fileUnavailable")}.`, buttons: new Api15.ReplyInlineMarkup({ rows: [] }) });
+      await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.fileMissingShort"), alert: true }));
       return;
     }
     if (file.source === "openlist") {
-      await client2.editMessage(update.peer, { message: Number(update.msgId), text: `\u274C ${t(locale, "commands.fileOpenListDeleteUnsupported")}`, buttons: new Api13.ReplyInlineMarkup({ rows: [] }) });
-      await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.fileDeleteUnsupportedShort"), alert: true }));
+      await client2.editMessage(update.peer, { message: Number(update.msgId), text: `\u274C ${t(locale, "commands.fileOpenListDeleteUnsupported")}`, buttons: new Api15.ReplyInlineMarkup({ rows: [] }) });
+      await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.fileDeleteUnsupportedShort"), alert: true }));
       return;
     }
     await removePhysicalFile(file);
     await query("DELETE FROM files WHERE id = $1", [file.id]);
-    await client2.editMessage(update.peer, { message: Number(update.msgId), text: buildDeleteSuccess(file.name, file.id, locale), buttons: new Api13.ReplyInlineMarkup({ rows: [] }) });
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.deleted") }));
+    await client2.editMessage(update.peer, { message: Number(update.msgId), text: buildDeleteSuccess(file.name, file.id, locale), buttons: new Api15.ReplyInlineMarkup({ rows: [] }) });
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.deleted") }));
   } catch (error) {
     console.error("\u{1F916} \u786E\u8BA4\u5220\u9664\u6587\u4EF6\u5931\u8D25:", error);
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.deleteFailed", { error: error.message }), alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.deleteFailed", { error: error.message }), alert: true }));
   }
 }
 function buildTaskCenterMarkup(rows) {
-  return new Api13.ReplyInlineMarkup({
-    rows: rows.map((row) => new Api13.KeyboardButtonRow({
-      buttons: row.map((button) => new Api13.KeyboardButtonCallback({
+  return new Api15.ReplyInlineMarkup({
+    rows: rows.map((row) => new Api15.KeyboardButtonRow({
+      buttons: row.map((button) => new Api15.KeyboardButtonCallback({
         text: button.text,
         data: Buffer.from(button.data)
       }))
@@ -19212,42 +19689,42 @@ async function handleTaskCenterCallback(client2, update, data) {
   const userId = update.userId.toJSNumber();
   const locale = await getTelegramUserLocaleOrDefault(userId);
   if (!await isAuthenticatedAsync(userId)) {
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
     return;
   }
   const parsed = parseTaskCenterCallback(data);
   if (!parsed) {
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.taskInvalidButton"), alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.taskInvalidButton"), alert: true }));
     return;
   }
   const chatId = getCallbackChatKey(update);
   const ownerKey = taskCenterCardKey(chatId, Number(update.msgId));
   const owner = taskCenterCardOwners.get(ownerKey);
   if (!owner) {
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.taskOldCard"), alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.taskOldCard"), alert: true }));
     return;
   }
   if (owner.expiresAt < Date.now() || owner.userId !== userId) {
     if (owner.expiresAt < Date.now()) taskCenterCardOwners.delete(ownerKey);
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.taskWrongOwner"), alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.taskWrongOwner"), alert: true }));
     return;
   }
   owner.expiresAt = Date.now() + TASK_CENTER_CARD_TTL_MS;
   try {
     if (parsed.view === "list") {
       await renderTaskCenterList(client2, update, userId, chatId, parsed.page);
-      await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.taskRefreshed") }));
+      await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.taskRefreshed") }));
       return;
     }
     const item = await findTaskCenterItem(parsed.sourceType, parsed.id, chatId, userId);
     if (!item) {
       await renderTaskCenterList(client2, update, userId, chatId, parsed.page);
-      await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.taskEnded"), alert: true }));
+      await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.taskEnded"), alert: true }));
       return;
     }
     if (parsed.view === "detail") {
       await editTaskCenterView(client2, update, buildTaskCenterDetail(item, parsed.page, { locale }));
-      await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId }));
+      await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId }));
       return;
     }
     if (parsed.action === "cancel_prompt") {
@@ -19260,7 +19737,7 @@ async function handleTaskCenterCallback(client2, update, data) {
         expiresAt: Date.now() + TASK_CENTER_CONFIRM_TTL_MS
       });
       await editTaskCenterView(client2, update, buildTaskCancelConfirm(item, parsed.page, locale));
-      await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.taskConfirmCancel") }));
+      await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.taskConfirmCancel") }));
       return;
     }
     if (parsed.action === "cancel_confirm") {
@@ -19268,12 +19745,12 @@ async function handleTaskCenterCallback(client2, update, data) {
       const pending = pendingTaskCenterCancels.get(confirmationKey);
       pendingTaskCenterCancels.delete(confirmationKey);
       if (!pending || pending.expiresAt < Date.now() || pending.sourceType !== parsed.sourceType || pending.taskId !== parsed.id) {
-        await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.taskCancelExpired"), alert: true }));
+        await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.taskCancelExpired"), alert: true }));
         return;
       }
     }
     if (parsed.action === "retry") {
-      await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.taskRetryUnsupported"), alert: true }));
+      await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.taskRetryUnsupported"), alert: true }));
       return;
     }
     let ok = false;
@@ -19311,10 +19788,10 @@ async function handleTaskCenterCallback(client2, update, data) {
         await renderTaskCenterList(client2, update, userId, chatId, parsed.page);
       }
     }
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: toast, alert: !ok }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: toast, alert: !ok }));
   } catch (error) {
     console.error("\u{1F916} \u4EFB\u52A1\u4E2D\u5FC3\u6309\u94AE\u64CD\u4F5C\u5931\u8D25:", error);
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({
       queryId: update.queryId,
       message: t(locale, "commands.taskOperationFailed", { error: error.message }),
       alert: true
@@ -19388,7 +19865,7 @@ async function cancelTasksForScope(userId, chatId) {
 async function handleBulkTaskCancelCallback(client2, update, data) {
   const userId = update.userId.toJSNumber();
   if (!await isAuthenticatedAsync(userId)) {
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
     return;
   }
   const match = data.match(/^bulk_task_(confirm|cancel)_([A-Za-z0-9_-]+)$/);
@@ -19396,7 +19873,7 @@ async function handleBulkTaskCancelCallback(client2, update, data) {
   const [, action, confirmId] = match;
   const pending = pendingBulkTaskCancellations.get(confirmId);
   if (!pending) {
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u6279\u91CF\u53D6\u6D88\u786E\u8BA4\u65E0\u6548\u6216\u5DF2\u8FC7\u671F", alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u6279\u91CF\u53D6\u6D88\u786E\u8BA4\u65E0\u6548\u6216\u5DF2\u8FC7\u671F", alert: true }));
     return;
   }
   const binding = {
@@ -19407,18 +19884,18 @@ async function handleBulkTaskCancelCallback(client2, update, data) {
   };
   if (action === "cancel") {
     if (!destructiveConfirmations.cancel(confirmId, binding)) {
-      await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u8BE5\u786E\u8BA4\u4E0D\u5C5E\u4E8E\u4F60\u6216\u5DF2\u8FC7\u671F", alert: true }));
+      await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u8BE5\u786E\u8BA4\u4E0D\u5C5E\u4E8E\u4F60\u6216\u5DF2\u8FC7\u671F", alert: true }));
       return;
     }
     pendingBulkTaskCancellations.delete(confirmId);
-    await client2.editMessage(update.peer, { message: Number(update.msgId), text: "\u5DF2\u8FD4\u56DE\uFF0C\u5F53\u524D\u804A\u5929\u4EFB\u52A1\u672A\u88AB\u53D6\u6D88\u3002", buttons: new Api13.ReplyInlineMarkup({ rows: [] }) });
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u5DF2\u8FD4\u56DE" }));
+    await client2.editMessage(update.peer, { message: Number(update.msgId), text: "\u5DF2\u8FD4\u56DE\uFF0C\u5F53\u524D\u804A\u5929\u4EFB\u52A1\u672A\u88AB\u53D6\u6D88\u3002", buttons: new Api15.ReplyInlineMarkup({ rows: [] }) });
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u5DF2\u8FD4\u56DE" }));
     return;
   }
   const consumed = destructiveConfirmations.consume(confirmId, binding);
   pendingBulkTaskCancellations.delete(confirmId);
   if (consumed.status !== "ok") {
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u8BE5\u786E\u8BA4\u4E0D\u5C5E\u4E8E\u4F60\u3001\u5DF2\u8FC7\u671F\u6216\u5DF2\u4F7F\u7528", alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u8BE5\u786E\u8BA4\u4E0D\u5C5E\u4E8E\u4F60\u3001\u5DF2\u8FC7\u671F\u6216\u5DF2\u4F7F\u7528", alert: true }));
     return;
   }
   try {
@@ -19431,12 +19908,12 @@ async function handleBulkTaskCancelCallback(client2, update, data) {
         `\u666E\u901A\u4E0B\u8F7D\uFF1A${result.ordinaryTasks} \u4E2A\u4EFB\u52A1\uFF08\u5904\u7406\u4E2D ${result.ordinaryActiveFiles} / \u7B49\u5F85 ${result.ordinaryPendingFiles} \u4E2A\u6587\u4EF6\uFF09`,
         `\u9891\u9053\u4EFB\u52A1\uFF1A${result.channelTasks} \u4E2A`
       ].join("\n"),
-      buttons: new Api13.ReplyInlineMarkup({ rows: [] })
+      buttons: new Api15.ReplyInlineMarkup({ rows: [] })
     });
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u5F53\u524D\u804A\u5929\u4EFB\u52A1\u5DF2\u53D6\u6D88" }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u5F53\u524D\u804A\u5929\u4EFB\u52A1\u5DF2\u53D6\u6D88" }));
   } catch (error) {
     console.error("\u{1F916} \u6279\u91CF\u53D6\u6D88\u5F53\u524D\u804A\u5929\u4EFB\u52A1\u5931\u8D25:", error);
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: `\u53D6\u6D88\u5931\u8D25: ${error.message}`, alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: `\u53D6\u6D88\u5931\u8D25: ${error.message}`, alert: true }));
   }
 }
 async function handleStopTasks(message) {
@@ -19557,7 +20034,7 @@ async function handleCancelTask(message, args) {
 async function handleChannelTaskQueueCallback(client2, update, data) {
   const userId = update.userId.toJSNumber();
   if (!await isAuthenticatedAsync(userId)) {
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
     return;
   }
   const match = data.match(/^ctq_(pause|resume|cancel)_([0-9a-f]{4,}|all)$/i);
@@ -19565,7 +20042,7 @@ async function handleChannelTaskQueueCallback(client2, update, data) {
   const [, action, selector] = match;
   try {
     if (action === "cancel") {
-      await client2.invoke(new Api13.messages.SetBotCallbackAnswer({
+      await client2.invoke(new Api15.messages.SetBotCallbackAnswer({
         queryId: update.queryId,
         message: "\u65E7\u7248\u53D6\u6D88\u6309\u94AE\u5DF2\u5931\u6548\uFF0C\u8BF7\u4F7F\u7528\u65B0\u7248 /tasks \u91CD\u65B0\u8FDB\u5165\u4EFB\u52A1\u8BE6\u60C5\u5E76\u786E\u8BA4",
         alert: true
@@ -19576,15 +20053,15 @@ async function handleChannelTaskQueueCallback(client2, update, data) {
     const callbackChatId = getCallbackChatKey(update);
     const matches = rows.filter((job) => String(job.chat_id || "") === callbackChatId && String(job.id).toLowerCase().startsWith(selector.toLowerCase()));
     if (matches.length !== 1) {
-      await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: matches.length > 1 ? "\u4EFB\u52A1 ID \u524D\u7F00\u4E0D\u552F\u4E00\uFF0C\u8BF7\u4F7F\u7528\u65B0\u7248 /tasks \u5237\u65B0" : "\u4EFB\u52A1\u5DF2\u7ED3\u675F\u6216\u5DF2\u5931\u6548", alert: true }));
+      await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: matches.length > 1 ? "\u4EFB\u52A1 ID \u524D\u7F00\u4E0D\u552F\u4E00\uFF0C\u8BF7\u4F7F\u7528\u65B0\u7248 /tasks \u5237\u65B0" : "\u4EFB\u52A1\u5DF2\u7ED3\u675F\u6216\u5DF2\u5931\u6548", alert: true }));
       return;
     }
     const legacyAction = action;
     const result = await operateChannelTaskCenterItem(legacyAction, userId, callbackChatId, selector);
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: result.toast, alert: !result.ok }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: result.toast, alert: !result.ok }));
   } catch (error) {
     console.error("\u{1F916} \u517C\u5BB9\u9891\u9053\u4EFB\u52A1\u6309\u94AE\u64CD\u4F5C\u5931\u8D25:", error);
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: `\u64CD\u4F5C\u5931\u8D25: ${error.message}`, alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: `\u64CD\u4F5C\u5931\u8D25: ${error.message}`, alert: true }));
   }
 }
 async function handleRetryFailedTasks(message, args) {
@@ -19696,7 +20173,7 @@ async function handlePathRulesCallback(client2, update, data) {
   const userId = update.userId.toJSNumber();
   const locale = await getTelegramUserLocaleOrDefault(userId);
   if (!await isAuthenticatedAsync(userId)) {
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
     return;
   }
   try {
@@ -19709,13 +20186,13 @@ async function handlePathRulesCallback(client2, update, data) {
       await client2.sendMessage(update.peer, {
         message: recent.length > 0 ? [t(locale, "path.recent.title"), "", ...recent.map((item, index) => `${index + 1}. ${item}`), "", t(locale, "path.recent.hint")].join("\n") : t(locale, "path.recent.empty")
       });
-      await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "path.toast.recentSent") }));
+      await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "path.toast.recentSent") }));
       return;
     } else if (data === "pr_help_once" || data === "pr_help_session") {
       const mode = data === "pr_help_once" ? "once" : "session";
       setPendingTelegramPathInput(chatKey, userId, mode);
       await client2.sendMessage(update.peer, { message: await buildPendingPathPromptPersistent(mode, chatKey, locale) });
-      await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "path.toast.sendFolder") }));
+      await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "path.toast.sendFolder") }));
       return;
     }
     await refreshTelegramPathState(chatKey);
@@ -19724,10 +20201,10 @@ async function handlePathRulesCallback(client2, update, data) {
       text: buildPathSettingsText(pathCenterState, chatKey, locale),
       buttons: buildPathSettingsKeyboard(pathCenterState, locale)
     });
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "path.toast.updated") }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "path.toast.updated") }));
   } catch (error) {
     console.error("\u{1F916} \u8BBE\u7F6E\u4FDD\u5B58\u4F4D\u7F6E\u5931\u8D25:", error);
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.settingFailedRetry"), alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.settingFailedRetry"), alert: true }));
   }
 }
 async function handleDuplicateMode(message, locale) {
@@ -19742,7 +20219,7 @@ async function handleDuplicateModeCallback(client2, update, data) {
   const userId = update.userId.toJSNumber();
   const locale = await getTelegramUserLocaleOrDefault(userId);
   if (!await isAuthenticatedAsync(userId)) {
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
     return;
   }
   try {
@@ -19755,10 +20232,10 @@ async function handleDuplicateModeCallback(client2, update, data) {
       text: buildDuplicateModeText(mode, locale),
       buttons: buildDuplicateModeKeyboard(mode, locale)
     });
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.auto125", { value0: mode === "skip" ? t(locale, "commands.auto011", { value0: "" }).trim() : t(locale, "commands.auto012", { value0: "" }).trim() }) }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.auto125", { value0: mode === "skip" ? t(locale, "commands.auto011", { value0: "" }).trim() : t(locale, "commands.auto012", { value0: "" }).trim() }) }));
   } catch (error) {
     console.error("\u{1F916} \u8BBE\u7F6E\u91CD\u590D\u6587\u4EF6\u5904\u7406\u5931\u8D25:", error);
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.settingFailedRetry"), alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.settingFailedRetry"), alert: true }));
   }
 }
 async function handleCleanupSettings(message, locale) {
@@ -19773,7 +20250,7 @@ async function handleCleanupSettingsCallback(client2, update, data) {
   const userId = update.userId.toJSNumber();
   const locale = await getTelegramUserLocaleOrDefault(userId);
   if (!await isAuthenticatedAsync(userId)) {
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
     return;
   }
   try {
@@ -19790,17 +20267,17 @@ async function handleCleanupSettingsCallback(client2, update, data) {
       text: buildCleanupSettingsText(enabled, locale),
       buttons: buildCleanupSettingsKeyboard(enabled, locale)
     });
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, enabled ? "commands.auto127" : "commands.auto126") }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, enabled ? "commands.auto127" : "commands.auto126") }));
   } catch (error) {
     console.error("\u{1F916} \u8BBE\u7F6E\u81EA\u52A8\u6E05\u7406\u5931\u8D25:", error);
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.settingFailedRetry"), alert: true }));
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.settingFailedRetry"), alert: true }));
   }
 }
 async function handleDownloadWorkersCallback(client2, update, data) {
   const userId = update.userId.toJSNumber();
   const locale = await getTelegramUserLocaleOrDefault(userId);
   if (!await isAuthenticatedAsync(userId)) {
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({
       queryId: update.queryId,
       message: MSG.AUTH_REQUIRED,
       alert: true
@@ -19815,7 +20292,7 @@ async function handleDownloadWorkersCallback(client2, update, data) {
         text: buildDownloadWorkersText(current3, locale),
         buttons: buildDownloadWorkersKeyboard(current3, void 0, locale)
       });
-      await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.cancelled") }));
+      await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.cancelled") }));
       return;
     }
     const setMatch = data.match(/^dw_set_(4|8|12|16)$/);
@@ -19836,7 +20313,7 @@ async function handleDownloadWorkersCallback(client2, update, data) {
           ].join("\n"),
           buttons: buildDownloadWorkersKeyboard(workers, workers, locale)
         });
-        await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.secondConfirm") }));
+        await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.secondConfirm") }));
         return;
       }
       await setSetting("telegram_download_workers", String(workers));
@@ -19847,7 +20324,7 @@ async function handleDownloadWorkersCallback(client2, update, data) {
 ${t(locale, "commands.auto134", { value0: "", value1: workers })}`,
         buttons: buildDownloadWorkersKeyboard(workers, void 0, locale)
       });
-      await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.auto135", { value0: workers }) }));
+      await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.auto135", { value0: workers }) }));
       return;
     }
     const confirmMatch = data.match(/^dw_confirm_(12|16)$/);
@@ -19861,11 +20338,11 @@ ${t(locale, "commands.auto134", { value0: "", value1: workers })}`,
 ${t(locale, "commands.auto136", { value0: "", value1: workers })}`,
         buttons: buildDownloadWorkersKeyboard(workers, void 0, locale)
       });
-      await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.auto137", { value0: workers }), alert: true }));
+      await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.auto137", { value0: workers }), alert: true }));
     }
   } catch (error) {
     console.error("\u{1F916} \u8BBE\u7F6E\u5E76\u53D1\u4E0B\u8F7D worker \u5931\u8D25:", error);
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({
       queryId: update.queryId,
       message: t(locale, "commands.settingFailedRetry"),
       alert: true
@@ -19876,7 +20353,7 @@ async function handleFileConcurrencyCallback(client2, update, data) {
   const userId = update.userId.toJSNumber();
   const locale = await getTelegramUserLocaleOrDefault(userId);
   if (!await isAuthenticatedAsync(userId)) {
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({
       queryId: update.queryId,
       message: MSG.AUTH_REQUIRED,
       alert: true
@@ -19892,7 +20369,7 @@ async function handleFileConcurrencyCallback(client2, update, data) {
         text: buildFileConcurrencyText(current3, locale),
         buttons: buildFileConcurrencyKeyboard(current3)
       });
-      await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.cancelled") }));
+      await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.cancelled") }));
       return;
     }
     const setMatch = data.match(/^fc_set_(1|2|3|4)$/);
@@ -19913,7 +20390,7 @@ async function handleFileConcurrencyCallback(client2, update, data) {
           ].join("\n"),
           buttons: buildFileConcurrencyKeyboard(concurrency2, concurrency2)
         });
-        await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.secondConfirm") }));
+        await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.secondConfirm") }));
         return;
       }
       await setSetting("telegram_file_download_concurrency", String(concurrency2));
@@ -19925,7 +20402,7 @@ async function handleFileConcurrencyCallback(client2, update, data) {
 ${t(locale, "commands.auto144", { value0: "", value1: normalized })}`,
         buttons: buildFileConcurrencyKeyboard(normalized)
       });
-      await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.auto145", { value0: normalized }) }));
+      await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.auto145", { value0: normalized }) }));
       return;
     }
     const confirmMatch = data.match(/^fc_confirm_4$/);
@@ -19939,11 +20416,11 @@ ${t(locale, "commands.auto144", { value0: "", value1: normalized })}`,
 ${t(locale, "commands.auto146", { value0: "", value1: normalized })}`,
         buttons: buildFileConcurrencyKeyboard(normalized)
       });
-      await client2.invoke(new Api13.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.auto147"), alert: true }));
+      await client2.invoke(new Api15.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "commands.auto147"), alert: true }));
     }
   } catch (error) {
     console.error("\u{1F916} \u8BBE\u7F6E\u6587\u4EF6\u7EA7\u5E76\u53D1\u5931\u8D25:", error);
-    await client2.invoke(new Api13.messages.SetBotCallbackAnswer({
+    await client2.invoke(new Api15.messages.SetBotCallbackAnswer({
       queryId: update.queryId,
       message: t(locale, "commands.settingFailedRetry"),
       alert: true
@@ -19952,16 +20429,16 @@ ${t(locale, "commands.auto146", { value0: "", value1: normalized })}`,
 }
 
 // src/services/telegramPromptCopy.ts
-import { Api as Api14 } from "telegram";
+import { Api as Api16 } from "telegram";
 function withPromptCopyButtons(options, text) {
   if (typeof text !== "string") return options;
   const values = /* @__PURE__ */ new Set();
   for (const match of text.matchAll(/(?:发送|回复|send|reply(?: with)?|отправьте)\s*[“"«`]+([^”"»`\r\n]{1,100})[”"»`]+/gi)) values.add(match[1]);
-  if (!values.size || options.buttons && !(options.buttons instanceof Api14.ReplyInlineMarkup)) return options;
-  const rows = options.buttons instanceof Api14.ReplyInlineMarkup ? options.buttons.rows : [];
-  const existing = new Set(rows.flatMap((row) => row.buttons).filter((button) => button instanceof Api14.KeyboardButtonCopy).map((button) => button.copyText));
-  const copies = [...values].filter((value) => !existing.has(value)).slice(0, 4).map((value) => new Api14.KeyboardButtonCopy({ text: `\u{1F4CB} ${value}`, copyText: value }));
-  return copies.length ? { ...options, buttons: new Api14.ReplyInlineMarkup({ rows: [...rows, new Api14.KeyboardButtonRow({ buttons: copies })] }) } : options;
+  if (!values.size || options.buttons && !(options.buttons instanceof Api16.ReplyInlineMarkup)) return options;
+  const rows = options.buttons instanceof Api16.ReplyInlineMarkup ? options.buttons.rows : [];
+  const existing = new Set(rows.flatMap((row) => row.buttons).filter((button) => button instanceof Api16.KeyboardButtonCopy).map((button) => button.copyText));
+  const copies = [...values].filter((value) => !existing.has(value)).slice(0, 4).map((value) => new Api16.KeyboardButtonCopy({ text: `\u{1F4CB} ${value}`, copyText: value }));
+  return copies.length ? { ...options, buttons: new Api16.ReplyInlineMarkup({ rows: [...rows, new Api16.KeyboardButtonRow({ buttons: copies })] }) } : options;
 }
 function installTelegramPromptCopy(client2) {
   const send = client2.sendMessage.bind(client2);
@@ -20009,12 +20486,12 @@ function buildCommandHomePage(requestedPage) {
 }
 
 // src/services/telegramCallbackMessage.ts
-import { Api as Api15 } from "telegram";
+import { Api as Api17 } from "telegram";
 function callbackActorMessage(message, actorId) {
   if (!message) throw new Error("Telegram menu message is unavailable");
   return Object.create(message, {
     senderId: { value: actorId },
-    fromId: { value: new Api15.PeerUser({ userId: actorId }) }
+    fromId: { value: new Api17.PeerUser({ userId: actorId }) }
   });
 }
 
@@ -20169,7 +20646,7 @@ import http from "node:http";
 import fs14 from "node:fs";
 import path21 from "node:path";
 import os3 from "node:os";
-import { createHash as createHash2, randomUUID as randomUUID4 } from "node:crypto";
+import { createHash as createHash2, randomUUID as randomUUID5 } from "node:crypto";
 var SOCKET = "/var/run/docker.sock";
 var IMAGE = "containrrr/watchtower:1.7.1";
 var LABEL = "io.tg-vault.update-job";
@@ -20376,7 +20853,7 @@ function createDockerUpdater(options = {}) {
       const name = target.Name.slice(1);
       job = {
         phase: "preparing",
-        id: randomUUID4(),
+        id: randomUUID5(),
         target: name,
         image: target.Image,
         helper: `tg-vault-update-${createHash2("sha256").update(name).digest("hex").slice(0, 16)}`,
@@ -20927,12 +21404,12 @@ function buildBotStartKeyboard(locale = DEFAULT_LOCALE) {
 }
 function homePageKeyboard(requestedPage, locale = DEFAULT_LOCALE) {
   const page = buildCommandHomePage(requestedPage);
-  return new Api16.ReplyInlineMarkup({
-    rows: page.buttons.map((row) => new Api16.KeyboardButtonRow({
+  return new Api18.ReplyInlineMarkup({
+    rows: page.buttons.map((row) => new Api18.KeyboardButtonRow({
       buttons: row.map((button) => {
         const command = button.data.match(/^home_open_(.+)$/)?.[1];
         const definition = command ? BOT_COMMANDS.find((item) => item.command === command) : void 0;
-        return new Api16.KeyboardButtonCallback({ text: definition ? commandLabel(definition.command, locale) : button.text, data: Buffer.from(button.data) });
+        return new Api18.KeyboardButtonCallback({ text: definition ? commandLabel(definition.command, locale) : button.text, data: Buffer.from(button.data) });
       })
     }))
   });
@@ -20949,9 +21426,9 @@ async function showMenuPanel(message, panel, locale) {
 ${t(locale, "bot.home.hint")}${panel === "files" ? `
 
 ${fileMenuNotes[locale] || fileMenuNotes["zh-CN"]}` : ""}`,
-    buttons: new Api16.ReplyInlineMarkup({ rows: [
-      ...rows.map((commands) => new Api16.KeyboardButtonRow({ buttons: commands.map((command) => new Api16.KeyboardButtonCallback({ text: commandLabel(command, locale), data: Buffer.from(`home_open_${command}`) })) })),
-      new Api16.KeyboardButtonRow({ buttons: [new Api16.KeyboardButtonCallback({ text: "\u21A9\uFE0F", data: Buffer.from("home_page_0") })] })
+    buttons: new Api18.ReplyInlineMarkup({ rows: [
+      ...rows.map((commands) => new Api18.KeyboardButtonRow({ buttons: commands.map((command) => new Api18.KeyboardButtonCallback({ text: commandLabel(command, locale), data: Buffer.from(`home_open_${command}`) })) })),
+      new Api18.KeyboardButtonRow({ buttons: [new Api18.KeyboardButtonCallback({ text: "\u21A9\uFE0F", data: Buffer.from("home_page_0") })] })
     ] })
   });
 }
@@ -20962,10 +21439,10 @@ function homePageText(requestedPage, locale = DEFAULT_LOCALE) {
 async function handleBotHomeCallback(update, data) {
   const userId = update.userId.toJSNumber();
   if (!await isAuthenticatedAsync(userId)) {
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
     return;
   }
-  await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId }));
+  await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId }));
   const locale = await getTelegramUserLocaleOrDefault(userId);
   const currentMessage = async () => client.getMessages(update.peer, { ids: Number(update.msgId) }).then((messages) => callbackActorMessage(messages[0], update.userId));
   if (data === "home_tasks" || data === "home_open_tasks") return handleTasks(await currentMessage(), locale);
@@ -21051,8 +21528,8 @@ ${t(locale, "bot.link.renameHelp")}`, parseMode: false });
 }
 function updateViewKeyboard(view) {
   if (!view.buttons.length) return void 0;
-  return new Api16.ReplyInlineMarkup({ rows: view.buttons.map((row) => new Api16.KeyboardButtonRow({
-    buttons: row.map(([text, data]) => new Api16.KeyboardButtonCallback({ text, data: Buffer.from(data) }))
+  return new Api18.ReplyInlineMarkup({ rows: view.buttons.map((row) => new Api18.KeyboardButtonRow({
+    buttons: row.map(([text, data]) => new Api18.KeyboardButtonCallback({ text, data: Buffer.from(data) }))
   })) });
 }
 async function handleUpdateCheck(message, locale) {
@@ -21099,12 +21576,12 @@ function watchTelegramUpdateResult() {
 async function handleUpdateCallback(update, data) {
   const userId = update.userId.toJSNumber();
   if (!await isAuthenticatedAsync(userId)) {
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
     return;
   }
   const action = parseTelegramUpdateAction(data);
   const locale = await getTelegramUserLocaleOrDefault(userId);
-  await client.invoke(new Api16.messages.SetBotCallbackAnswer({
+  await client.invoke(new Api18.messages.SetBotCallbackAnswer({
     queryId: update.queryId,
     ...action === "check" ? { message: t(locale, "bot.update.checking") } : {}
   }));
@@ -21127,6 +21604,258 @@ async function handleUpdateCallback(update, data) {
 var client = null;
 var linkFolderChoices = new TelegramLinkFolderChoices();
 var commentVideoChoices = new CommentVideoChoices();
+var botSearchSessions = new TelegramBotSearchSessions();
+async function handleGlobalChannelSearch(message, senderId, rawQuery, locale) {
+  const query2 = rawQuery.trim();
+  const isEn = locale === "en";
+  if (!query2) {
+    await message.reply({
+      message: isEn ? "\u{1F50E} Usage: /search <keyword>\nSearches videos across all channels joined by your enabled Telegram accounts." : "\u{1F50E} \u7528\u6CD5\uFF1A/search <\u5173\u952E\u8BCD>\n\u793A\u4F8B\uFF1A/search 4K \u822A\u62CD\n\u5C06\u5728\u6240\u6709\u5DF2\u542F\u7528\u8D26\u53F7\u52A0\u5165\u7684\u9891\u9053\u4E2D\u641C\u7D22\u89C6\u9891\uFF0C\u652F\u6301\u4E00\u952E\u4E0B\u8F7D\u3001\u7FFB\u9875\u548C\u4FEE\u6539\u4FDD\u5B58\u76EE\u5F55\u3002",
+      parseMode: false
+    });
+    return;
+  }
+  const searchingMsg = await message.reply({
+    message: isEn ? `\u{1F50E} Searching channel videos for "${query2}"...` : `\u{1F50E} \u6B63\u5728\u8DE8\u9891\u9053\u641C\u7D22\u300C${query2}\u300D...`,
+    parseMode: false
+  });
+  try {
+    const result = await searchTelegramChannelVideos({ query: query2, limit: 15 });
+    const scope = `${messageChatKey(message, senderId)}:${senderId}`;
+    const queryFolder = query2.replace(/[\\/:*?"<>|\r\n\t]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 48);
+    const autoFolder = linkFolderChoices.recentFolder(scope) || (queryFolder ? normalizeFolderPath(queryFolder) : telegramMessageLinkFolderName({ source: "@search", messageId: 1 }));
+    const session = botSearchSessions.create({
+      scope,
+      query: result.query,
+      folder: autoFolder,
+      items: result.items,
+      nextCursors: result.nextCursors,
+      hasMore: result.hasMore,
+      warnings: result.warnings
+    });
+    const view = buildBotSearchPageView(session, locale);
+    if (searchingMsg?.id && client) {
+      session.messageId = Number(searchingMsg.id);
+      session.peer = message.peerId;
+      await client.editMessage(message.peerId, {
+        message: Number(searchingMsg.id),
+        text: view.message,
+        parseMode: false,
+        buttons: view.buttons
+      }).catch(async () => {
+        const sent = await message.reply({ message: view.message, parseMode: false, buttons: view.buttons });
+        if (sent?.id) {
+          session.messageId = Number(sent.id);
+          session.peer = message.peerId;
+        }
+      });
+    } else {
+      const sent = await message.reply({ message: view.message, parseMode: false, buttons: view.buttons });
+      if (sent?.id) {
+        session.messageId = Number(sent.id);
+        session.peer = message.peerId;
+      }
+    }
+  } catch (error) {
+    const errText = isEn ? `\u274C Search failed: ${error instanceof Error ? error.message : String(error)}` : `\u274C \u9891\u9053\u641C\u7D22\u5931\u8D25\uFF1A${error instanceof Error ? error.message : String(error)}`;
+    await message.reply({ message: errText, parseMode: false });
+  }
+}
+async function applyPendingBotSearchFolderInput(message, senderId, text) {
+  const scope = `${messageChatKey(message, senderId)}:${senderId}`;
+  const session = botSearchSessions.consumePendingFolderInput(scope);
+  if (!session) return false;
+  const locale = await getTelegramUserLocaleOrDefault(senderId);
+  const isEn = locale === "en";
+  if (isCancelInput(text)) {
+    await message.reply({
+      message: isEn ? `Kept save folder: ${session.folder}` : `\u5DF2\u4FDD\u6301\u4FDD\u5B58\u76EE\u5F55\uFF1A${session.folder}`,
+      parseMode: false
+    });
+    return true;
+  }
+  try {
+    const raw = text.trim();
+    if (!raw || raw.startsWith("/") || raw.endsWith("/")) {
+      throw new Error(isEn ? "Folder must be a relative path." : "\u76EE\u5F55\u5FC5\u987B\u662F\u76F8\u5BF9\u8DEF\u5F84\u4E14\u4E0D\u80FD\u4EE5 / \u5F00\u5934\u6216\u7ED3\u5C3E");
+    }
+    const normalized = normalizeFolderPath(raw);
+    session.folder = normalized;
+    linkFolderChoices.rememberFolder(scope, normalized);
+    if (client && session.peer && session.messageId) {
+      const view = buildBotSearchPageView(session, locale);
+      await client.editMessage(session.peer, {
+        message: session.messageId,
+        text: view.message,
+        parseMode: false,
+        buttons: view.buttons
+      }).catch(() => void 0);
+    }
+    await message.reply({
+      message: isEn ? `\u{1F4C1} Save folder updated to: ${normalized}` : `\u{1F4C1} \u4FDD\u5B58\u76EE\u5F55\u5DF2\u4FEE\u6539\u4E3A\uFF1A${normalized}`,
+      parseMode: false
+    });
+    return true;
+  } catch (error) {
+    botSearchSessions.setPendingFolderInput(scope, session.token);
+    await message.reply({
+      message: isEn ? `\u274C Invalid folder: ${error instanceof Error ? error.message : String(error)}
+Send a folder name again or "cancel".` : `\u274C \u76EE\u5F55\u65E0\u6548\uFF1A${error instanceof Error ? error.message : String(error)}
+\u8BF7\u91CD\u65B0\u53D1\u9001\u76EE\u5F55\u540D\uFF0C\u6216\u53D1\u9001\u201C\u53D6\u6D88\u201D\u3002`,
+      parseMode: false
+    });
+    return true;
+  }
+}
+async function handleGlobalSearchCallback(update, data) {
+  const senderId = update.userId.toJSNumber();
+  if (!await isAuthenticatedAsync(senderId)) {
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
+    return;
+  }
+  const locale = await getTelegramUserLocaleOrDefault(senderId);
+  const isEn = locale === "en";
+  const match = /^gsearch_([a-f0-9]{16})_(dl_(\d+)|all|prev|next|folder)$/.exec(data);
+  const scope = `${callbackChatKey(update, senderId)}:${senderId}`;
+  const session = match ? botSearchSessions.get(match[1], scope) : null;
+  if (!match || !session) {
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({
+      queryId: update.queryId,
+      message: isEn ? "Search session expired. Please run /search again." : "\u641C\u7D22\u7ED3\u679C\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u91CD\u65B0\u53D1\u9001 /search \u5173\u952E\u8BCD\u3002",
+      alert: true
+    })).catch(() => void 0);
+    return;
+  }
+  session.messageId = Number(update.msgId);
+  session.peer = update.peer;
+  const action = match[2];
+  const refreshMenu = async () => {
+    const view = buildBotSearchPageView(session, locale);
+    await client.editMessage(update.peer, {
+      message: Number(update.msgId),
+      text: view.message,
+      parseMode: false,
+      buttons: view.buttons
+    }).catch(() => void 0);
+  };
+  if (action === "folder") {
+    botSearchSessions.setPendingFolderInput(scope, session.token);
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({
+      queryId: update.queryId,
+      message: isEn ? "Send the new folder name in chat" : "\u8BF7\u76F4\u63A5\u53D1\u9001\u65B0\u7684\u4FDD\u5B58\u76EE\u5F55\u540D\u79F0"
+    })).catch(() => void 0);
+    await client.sendMessage(update.peer, {
+      message: isEn ? `\u{1F4C1} Current save folder: ${session.folder}
+Reply with the new folder name (e.g. Clips/4K), or send "cancel" to keep it.` : `\u{1F4C1} \u5F53\u524D\u4FDD\u5B58\u76EE\u5F55\uFF1A${session.folder}
+\u8BF7\u76F4\u63A5\u53D1\u9001\u65B0\u7684\u4FDD\u5B58\u76EE\u5F55\u540D\uFF08\u4F8B\u5982\uFF1A4K\u7D20\u6750/\u822A\u62CD\uFF09\uFF0C\u53D1\u9001\u201C\u53D6\u6D88\u201D\u4FDD\u6301\u4E0D\u53D8\u3002`,
+      parseMode: false
+    }).catch(() => void 0);
+    return;
+  }
+  if (action === "prev") {
+    session.page = Math.max(0, session.page - 1);
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId })).catch(() => void 0);
+    await refreshMenu();
+    return;
+  }
+  if (action === "next") {
+    const nextPageStart = (session.page + 1) * BOT_SEARCH_PAGE_SIZE;
+    if (nextPageStart >= session.items.length && session.hasMore) {
+      await client.invoke(new Api18.messages.SetBotCallbackAnswer({
+        queryId: update.queryId,
+        message: isEn ? "Loading more..." : "\u6B63\u5728\u52A0\u8F7D\u4E0B\u4E00\u9875..."
+      })).catch(() => void 0);
+      try {
+        const more = await searchTelegramChannelVideos({
+          query: session.query,
+          limit: 15,
+          cursors: session.nextCursors
+        });
+        const added = botSearchSessions.appendPage(session, more.items, more.nextCursors, more.hasMore, more.warnings);
+        if (added > 0 || nextPageStart < session.items.length) {
+          session.page += 1;
+        }
+      } catch (error) {
+        console.warn("Bot search load more failed:", error);
+      }
+    } else if (nextPageStart < session.items.length) {
+      session.page += 1;
+      await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId })).catch(() => void 0);
+    } else {
+      await client.invoke(new Api18.messages.SetBotCallbackAnswer({
+        queryId: update.queryId,
+        message: isEn ? "No more results" : "\u5DF2\u7ECF\u662F\u6700\u540E\u4E00\u9875\u4E86"
+      })).catch(() => void 0);
+    }
+    await refreshMenu();
+    return;
+  }
+  const pageItems = getBotSearchPageItems(session);
+  const targets = action === "all" ? pageItems.filter((item) => !session.queuedIds.has(item.id)) : (() => {
+    const idx = Number(match[3]);
+    const picked = pageItems[idx];
+    return picked && !session.queuedIds.has(picked.id) ? [picked] : [];
+  })();
+  if (targets.length === 0) {
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({
+      queryId: update.queryId,
+      message: isEn ? "Already queued for download" : "\u5DF2\u5728\u4E0B\u8F7D\u961F\u5217\u4E2D"
+    })).catch(() => void 0);
+    return;
+  }
+  await client.invoke(new Api18.messages.SetBotCallbackAnswer({
+    queryId: update.queryId,
+    message: isEn ? `Queuing ${targets.length} video(s)...` : `\u6B63\u5728\u52A0\u5165\u4E0B\u8F7D\u961F\u5217\uFF08${targets.length} \u4E2A\uFF09...`
+  })).catch(() => void 0);
+  const chatIdStr = callbackChatKey(update, senderId);
+  const baseFolder = await resolveTelegramStorageFolderPersistent(chatIdStr, null);
+  const folderOverride = joinFolderPath(baseFolder, session.folder);
+  linkFolderChoices.rememberFolder(scope, session.folder);
+  const selectedTarget = await consumeOrGetTelegramTargetState(chatIdStr);
+  const storageTarget = selectedTarget ? storageManager.getTarget(selectedTarget.provider, selectedTarget.accountId) : storageManager.getActiveTarget();
+  const grouped = /* @__PURE__ */ new Map();
+  for (const item of targets) {
+    const key = `${item.source.toLowerCase()}::${item.accountId}`;
+    const bucket = grouped.get(key) || { source: item.source, accountId: item.accountId, ids: [], itemIds: [] };
+    bucket.ids.push(item.messageId);
+    bucket.itemIds.push(item.id);
+    grouped.set(key, bucket);
+  }
+  let queuedCount = 0;
+  const errors = [];
+  for (const group of grouped.values()) {
+    try {
+      const created = await createChannelSearchDownloadJob({
+        userId: senderId,
+        chatId: Number(chatIdStr) || null,
+        source: group.source,
+        messageIds: group.ids,
+        folderOverride,
+        target: storageTarget,
+        preferredAccountId: group.accountId,
+        locale
+      });
+      queuedCount += created.totalCount;
+      group.itemIds.forEach((id) => session.queuedIds.add(id));
+    } catch (error) {
+      errors.push(`${group.source}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  await refreshMenu();
+  if (queuedCount > 0) {
+    await client.sendMessage(update.peer, {
+      message: isEn ? `\u2705 Queued ${queuedCount} video(s) into download tasks
+\u{1F4C1} Folder: ${folderOverride}` : `\u2705 \u5DF2\u52A0\u5165\u540E\u53F0\u4E0B\u8F7D\u961F\u5217\uFF08${queuedCount} \u4E2A\u89C6\u9891\uFF09
+\u{1F4C1} \u4FDD\u5B58\u76EE\u5F55\uFF1A${folderOverride}`,
+      parseMode: false
+    }).catch(() => void 0);
+  } else if (errors.length > 0) {
+    await client.sendMessage(update.peer, {
+      message: isEn ? `\u274C Failed to queue download: ${errors[0]}` : `\u274C \u52A0\u5165\u4E0B\u8F7D\u961F\u5217\u5931\u8D25\uFF1A${errors[0]}`,
+      parseMode: false
+    }).catch(() => void 0);
+  }
+}
 async function showCommentVideos(message, senderId, link, locale, offsetId = 0) {
   await assertTelegramSourceAllowed(link.source, [], locale);
   const folderName = telegramMessageLinkFolderName(link);
@@ -21149,16 +21878,16 @@ async function showCommentVideos(message, senderId, link, locale, offsetId = 0) 
 async function handleCommentVideoChoice(update, data) {
   const senderId = update.userId.toJSNumber();
   if (!await isAuthenticatedAsync(senderId)) {
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
     return;
   }
   const locale = await getTelegramUserLocaleOrDefault(senderId);
   const match = /^cv_([a-f0-9]{32})_(next|post|cancel|all|[1-9]\d*)$/.exec(data);
   const choice = match ? commentVideoChoices.consume(match[1], commentCallbackScope(update), match[2]) : null;
-  await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, ...choice ? {} : { message: t(locale, "bot.comments.expired"), alert: true } }));
+  await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, ...choice ? {} : { message: t(locale, "bot.comments.expired"), alert: true } }));
   if (!choice || !match) return;
   const action = match[2];
-  await client.editMessage(update.peer, { message: Number(update.msgId), text: t(locale, action === "cancel" ? "bot.comments.cancelled" : action === "all" ? "bot.comments.scanningAll" : action === "next" ? "bot.comments.loading" : "bot.comments.selected"), parseMode: false, buttons: new Api16.ReplyInlineMarkup({ rows: [] }) }).catch((error) => console.warn("Comment menu edit failed:", error));
+  await client.editMessage(update.peer, { message: Number(update.msgId), text: t(locale, action === "cancel" ? "bot.comments.cancelled" : action === "all" ? "bot.comments.scanningAll" : action === "next" ? "bot.comments.loading" : "bot.comments.selected"), parseMode: false, buttons: new Api18.ReplyInlineMarkup({ rows: [] }) }).catch((error) => console.warn("Comment menu edit failed:", error));
   if (action === "cancel") return;
   const { message, link } = choice.context;
   if (action === "all") {
@@ -21252,17 +21981,39 @@ async function downloadMessageLink(message, senderId, link, locale, inspectDiscu
     return { successful: 0, failed: 1 };
   }
 }
+async function editLinkFolderChoiceMessage(peer, msgId, text, allowCooldownRetry = true) {
+  const activeClient = client;
+  if (!activeClient) return;
+  try {
+    await activeClient.editMessage(peer, { message: msgId, text, parseMode: false });
+  } catch (error) {
+    if (error?.errorMessage === "MESSAGE_NOT_MODIFIED" || error?.message?.includes?.("MESSAGE_NOT_MODIFIED")) return;
+    const reason = telegramAccountStopReason(error);
+    if (allowCooldownRetry && reason?.kind === "cooldown") {
+      const delayMs = Math.min(Math.max(reason.seconds, 1), 60) * 1e3 + 250;
+      const timer = setTimeout(() => {
+        if (client !== activeClient) return;
+        void editLinkFolderChoiceMessage(peer, msgId, text, false).catch(() => void 0);
+      }, delayMs);
+      timer.unref?.();
+    }
+    throw error;
+  }
+}
 async function handleLinkFolderChoice(update, data) {
   const senderId = update.userId.toJSNumber();
   if (!await isAuthenticatedAsync(senderId)) {
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
     return;
   }
   const locale = await getTelegramUserLocaleOrDefault(senderId);
   const match = /^linkfolder_([a-f0-9]{32})_(yes|no)$/.exec(data);
   await runTelegramLinkFolderChoice(linkFolderChoices, match?.[1] || "", `${callbackChatKey(update, senderId)}:${senderId}`, match?.[2] === "yes", {
-    answer: (accepted) => client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, ...accepted ? {} : { message: t(locale, "bot.link.folderExpired"), alert: true } })),
-    update: (folder) => client.editMessage(update.peer, { message: Number(update.msgId), text: t(locale, "bot.link.folderSelected", { folder }), parseMode: false, buttons: new Api16.ReplyInlineMarkup({ rows: [] }) }),
+    answer: (accepted, folder) => client.invoke(new Api18.messages.SetBotCallbackAnswer({
+      queryId: update.queryId,
+      ...accepted ? folder ? { message: t(locale, "bot.link.folderSelected", { folder }) } : {} : { message: t(locale, "bot.link.folderExpired"), alert: true }
+    })),
+    update: (folder) => editLinkFolderChoiceMessage(update.peer, Number(update.msgId), t(locale, "bot.link.folderSelected", { folder })),
     download: (message, link) => downloadMessageLink(message, senderId, link, locale),
     feedbackError: (error) => console.warn("Telegram folder choice feedback failed:", error)
   });
@@ -21271,16 +22022,16 @@ var digestTimer = null;
 var botLifecycle = Promise.resolve();
 var botGeneration = 0;
 function buildTelegramDownloadModeKeyboard(locale = DEFAULT_LOCALE) {
-  return new Api16.ReplyInlineMarkup({
+  return new Api18.ReplyInlineMarkup({
     rows: [
-      new Api16.KeyboardButtonRow({
+      new Api18.KeyboardButtonRow({
         buttons: [
-          new Api16.KeyboardButtonCallback({ text: t(locale, "bot.button.dateMode"), data: Buffer.from("tgd_mode_date") }),
-          new Api16.KeyboardButtonCallback({ text: t(locale, "bot.button.tagMode"), data: Buffer.from("tgd_mode_tag") })
+          new Api18.KeyboardButtonCallback({ text: t(locale, "bot.button.dateMode"), data: Buffer.from("tgd_mode_date") }),
+          new Api18.KeyboardButtonCallback({ text: t(locale, "bot.button.tagMode"), data: Buffer.from("tgd_mode_tag") })
         ]
       }),
-      new Api16.KeyboardButtonRow({
-        buttons: [new Api16.KeyboardButtonCallback({ text: t(locale, "common.cancel"), data: Buffer.from("tgd_cancel") })]
+      new Api18.KeyboardButtonRow({
+        buttons: [new Api18.KeyboardButtonCallback({ text: t(locale, "common.cancel"), data: Buffer.from("tgd_cancel") })]
       })
     ]
   });
@@ -21685,34 +22436,34 @@ async function listManageableTelegramSubscriptions(userId) {
 function buildSubscriptionActionKeyboard(rows, requestedPage = 0, locale = DEFAULT_LOCALE) {
   const page = buildTelegramSubscriptionPage(rows, requestedPage);
   const actionRows = page.visibleRows.flatMap((row, localIndex) => [
-    new Api16.KeyboardButtonRow({
-      buttons: [new Api16.KeyboardButtonCallback({ text: `${page.startIndex + localIndex + 1}. ${row.title || row.source}`, data: Buffer.from(`tsub_view_${row.id}_${page.page}`) })]
+    new Api18.KeyboardButtonRow({
+      buttons: [new Api18.KeyboardButtonCallback({ text: `${page.startIndex + localIndex + 1}. ${row.title || row.source}`, data: Buffer.from(`tsub_view_${row.id}_${page.page}`) })]
     }),
-    ...[0, 2, 5].map((start, index, starts) => new Api16.KeyboardButtonRow({
-      buttons: buildSubscriptionOperations(row, locale).slice(start, starts[index + 1]).map((operation) => new Api16.KeyboardButtonCallback({
+    ...[0, 2, 5].map((start, index, starts) => new Api18.KeyboardButtonRow({
+      buttons: buildSubscriptionOperations(row, locale).slice(start, starts[index + 1]).map((operation) => new Api18.KeyboardButtonCallback({
         text: operation.label,
         data: Buffer.from(`tsub_${operation.action}_${row.id}_${page.page}`)
       }))
     })),
-    new Api16.KeyboardButtonRow({
+    new Api18.KeyboardButtonRow({
       buttons: [
-        new Api16.KeyboardButtonCallback({ text: t(locale, "bot.button.editFolder"), data: Buffer.from(`tsub_folder_${row.id}_${page.page}`) }),
-        new Api16.KeyboardButtonCallback({ text: t(locale, "bot.button.clearFolder"), data: Buffer.from(`tsub_clear_${row.id}_${page.page}`) }),
-        new Api16.KeyboardButtonCallback({ text: t(locale, "bot.button.unsubscribe"), data: Buffer.from(`tsub_cancel_${row.id}_${page.page}`) })
+        new Api18.KeyboardButtonCallback({ text: t(locale, "bot.button.editFolder"), data: Buffer.from(`tsub_folder_${row.id}_${page.page}`) }),
+        new Api18.KeyboardButtonCallback({ text: t(locale, "bot.button.clearFolder"), data: Buffer.from(`tsub_clear_${row.id}_${page.page}`) }),
+        new Api18.KeyboardButtonCallback({ text: t(locale, "bot.button.unsubscribe"), data: Buffer.from(`tsub_cancel_${row.id}_${page.page}`) })
       ]
     })
   ]);
   const navigation = [];
-  if (page.page > 0) navigation.push(new Api16.KeyboardButtonCallback({ text: t(locale, "bot.button.previous"), data: Buffer.from(`tsub_page_${page.page - 1}`) }));
-  navigation.push(new Api16.KeyboardButtonCallback({ text: `\u{1F504} ${t(locale, "common.refresh")}`, data: Buffer.from(`tsub_page_${page.page}`) }));
-  if (page.page + 1 < page.totalPages) navigation.push(new Api16.KeyboardButtonCallback({ text: t(locale, "bot.button.next"), data: Buffer.from(`tsub_page_${page.page + 1}`) }));
-  return new Api16.ReplyInlineMarkup({
+  if (page.page > 0) navigation.push(new Api18.KeyboardButtonCallback({ text: t(locale, "bot.button.previous"), data: Buffer.from(`tsub_page_${page.page - 1}`) }));
+  navigation.push(new Api18.KeyboardButtonCallback({ text: `\u{1F504} ${t(locale, "common.refresh")}`, data: Buffer.from(`tsub_page_${page.page}`) }));
+  if (page.page + 1 < page.totalPages) navigation.push(new Api18.KeyboardButtonCallback({ text: t(locale, "bot.button.next"), data: Buffer.from(`tsub_page_${page.page + 1}`) }));
+  return new Api18.ReplyInlineMarkup({
     rows: [
       ...actionRows,
-      new Api16.KeyboardButtonRow({
-        buttons: [new Api16.KeyboardButtonCallback({ text: t(locale, "bot.button.addSubscription"), data: Buffer.from("tsub_add") })]
+      new Api18.KeyboardButtonRow({
+        buttons: [new Api18.KeyboardButtonCallback({ text: t(locale, "bot.button.addSubscription"), data: Buffer.from("tsub_add") })]
       }),
-      new Api16.KeyboardButtonRow({ buttons: navigation })
+      new Api18.KeyboardButtonRow({ buttons: navigation })
     ]
   });
 }
@@ -21731,11 +22482,11 @@ function buildSubscriptionCancelConfirm(target, token, locale = DEFAULT_LOCALE) 
       "",
       t(locale, "bot.subscription.confirmBody")
     ].join("\n"),
-    buttons: new Api16.ReplyInlineMarkup({
-      rows: [new Api16.KeyboardButtonRow({
+    buttons: new Api18.ReplyInlineMarkup({
+      rows: [new Api18.KeyboardButtonRow({
         buttons: [
-          new Api16.KeyboardButtonCallback({ text: t(locale, "bot.subscription.confirmButton"), data: Buffer.from(`tsub_confirm_${token}`) }),
-          new Api16.KeyboardButtonCallback({ text: t(locale, "bot.subscription.backButton"), data: Buffer.from(`tsub_back_${token}`) })
+          new Api18.KeyboardButtonCallback({ text: t(locale, "bot.subscription.confirmButton"), data: Buffer.from(`tsub_confirm_${token}`) }),
+          new Api18.KeyboardButtonCallback({ text: t(locale, "bot.subscription.backButton"), data: Buffer.from(`tsub_back_${token}`) })
         ]
       })]
     })
@@ -21783,39 +22534,39 @@ function getPendingSubscriptionCancel(update, token, userId) {
 function generatePasswordKeyboard(currentLength, locale = DEFAULT_LOCALE) {
   const display = "\u25CF".repeat(currentLength) + "-".repeat(Math.max(0, 4 - currentLength));
   const displayWithSpaces = display.split("").join(" ");
-  return new Api16.ReplyInlineMarkup({
+  return new Api18.ReplyInlineMarkup({
     rows: [
-      new Api16.KeyboardButtonRow({
+      new Api18.KeyboardButtonRow({
         buttons: [
-          new Api16.KeyboardButtonCallback({ text: `\u{1F512}  ${displayWithSpaces}`, data: Buffer.from("pwd_display") })
+          new Api18.KeyboardButtonCallback({ text: `\u{1F512}  ${displayWithSpaces}`, data: Buffer.from("pwd_display") })
         ]
       }),
-      new Api16.KeyboardButtonRow({
+      new Api18.KeyboardButtonRow({
         buttons: [
-          new Api16.KeyboardButtonCallback({ text: "1", data: Buffer.from("pwd_1") }),
-          new Api16.KeyboardButtonCallback({ text: "2", data: Buffer.from("pwd_2") }),
-          new Api16.KeyboardButtonCallback({ text: "3", data: Buffer.from("pwd_3") })
+          new Api18.KeyboardButtonCallback({ text: "1", data: Buffer.from("pwd_1") }),
+          new Api18.KeyboardButtonCallback({ text: "2", data: Buffer.from("pwd_2") }),
+          new Api18.KeyboardButtonCallback({ text: "3", data: Buffer.from("pwd_3") })
         ]
       }),
-      new Api16.KeyboardButtonRow({
+      new Api18.KeyboardButtonRow({
         buttons: [
-          new Api16.KeyboardButtonCallback({ text: "4", data: Buffer.from("pwd_4") }),
-          new Api16.KeyboardButtonCallback({ text: "5", data: Buffer.from("pwd_5") }),
-          new Api16.KeyboardButtonCallback({ text: "6", data: Buffer.from("pwd_6") })
+          new Api18.KeyboardButtonCallback({ text: "4", data: Buffer.from("pwd_4") }),
+          new Api18.KeyboardButtonCallback({ text: "5", data: Buffer.from("pwd_5") }),
+          new Api18.KeyboardButtonCallback({ text: "6", data: Buffer.from("pwd_6") })
         ]
       }),
-      new Api16.KeyboardButtonRow({
+      new Api18.KeyboardButtonRow({
         buttons: [
-          new Api16.KeyboardButtonCallback({ text: "7", data: Buffer.from("pwd_7") }),
-          new Api16.KeyboardButtonCallback({ text: "8", data: Buffer.from("pwd_8") }),
-          new Api16.KeyboardButtonCallback({ text: "9", data: Buffer.from("pwd_9") })
+          new Api18.KeyboardButtonCallback({ text: "7", data: Buffer.from("pwd_7") }),
+          new Api18.KeyboardButtonCallback({ text: "8", data: Buffer.from("pwd_8") }),
+          new Api18.KeyboardButtonCallback({ text: "9", data: Buffer.from("pwd_9") })
         ]
       }),
-      new Api16.KeyboardButtonRow({
+      new Api18.KeyboardButtonRow({
         buttons: [
-          new Api16.KeyboardButtonCallback({ text: t(locale, "keyboard.cancel"), data: Buffer.from("pwd_clear") }),
-          new Api16.KeyboardButtonCallback({ text: "0", data: Buffer.from("pwd_0") }),
-          new Api16.KeyboardButtonCallback({ text: "\u232B", data: Buffer.from("pwd_backspace") })
+          new Api18.KeyboardButtonCallback({ text: t(locale, "keyboard.cancel"), data: Buffer.from("pwd_clear") }),
+          new Api18.KeyboardButtonCallback({ text: "0", data: Buffer.from("pwd_0") }),
+          new Api18.KeyboardButtonCallback({ text: "\u232B", data: Buffer.from("pwd_backspace") })
         ]
       })
     ]
@@ -21825,10 +22576,10 @@ function canTelegramUserAuthenticate(userId, allowedUsers) {
   return allowedUsers.length > 0 && allowedUsers.includes(userId);
 }
 function languageKeyboard(locale = DEFAULT_LOCALE) {
-  return new Api16.ReplyInlineMarkup({ rows: [new Api16.KeyboardButtonRow({ buttons: [
-    new Api16.KeyboardButtonCallback({ text: t(locale, "language.chinese"), data: Buffer.from("lang_zh-CN") }),
-    new Api16.KeyboardButtonCallback({ text: t(locale, "language.english"), data: Buffer.from("lang_en") }),
-    new Api16.KeyboardButtonCallback({ text: t(locale, "language.russian"), data: Buffer.from("lang_ru") })
+  return new Api18.ReplyInlineMarkup({ rows: [new Api18.KeyboardButtonRow({ buttons: [
+    new Api18.KeyboardButtonCallback({ text: t(locale, "language.chinese"), data: Buffer.from("lang_zh-CN") }),
+    new Api18.KeyboardButtonCallback({ text: t(locale, "language.english"), data: Buffer.from("lang_en") }),
+    new Api18.KeyboardButtonCallback({ text: t(locale, "language.russian"), data: Buffer.from("lang_ru") })
   ] })] });
 }
 function languagePanel(locale) {
@@ -21848,7 +22599,7 @@ async function handleLanguageSelection(update, data) {
   await getTelegramUserLocale(userId);
   await setTelegramUserLocale(userId, locale);
   await renderStartAfterLocale(update, userId, locale);
-  await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "language.changed") }));
+  await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "language.changed") }));
 }
 async function handlePasswordCallback(update) {
   if (!client) return;
@@ -21858,7 +22609,7 @@ async function handlePasswordCallback(update) {
   if (!data.startsWith("pwd_")) return;
   const lockSeconds = getPinLockSeconds(userId);
   if (lockSeconds > 0) {
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({
       queryId: update.queryId,
       message: `\u5BC6\u7801\u9519\u8BEF\u6B21\u6570\u8FC7\u591A\uFF0C\u8BF7 ${lockSeconds} \u79D2\u540E\u518D\u8BD5`,
       alert: true
@@ -21872,7 +22623,7 @@ async function handlePasswordCallback(update) {
   }
   try {
     if (data === "pwd_display") {
-      await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId }));
+      await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId }));
       return;
     }
     if (data === "pwd_backspace") {
@@ -21884,7 +22635,7 @@ async function handlePasswordCallback(update) {
         message: update.msgId,
         text: MSG.AUTH_CANCELLED
       });
-      await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId }));
+      await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId }));
       return;
     } else {
       const digit = data.replace("pwd_", "");
@@ -21901,7 +22652,7 @@ async function handlePasswordCallback(update) {
               text,
               buttons: generatePasswordKeyboard(0)
             });
-            await client.invoke(new Api16.messages.SetBotCallbackAnswer({
+            await client.invoke(new Api18.messages.SetBotCallbackAnswer({
               queryId: update.queryId,
               message: failure.locked ? "\u5DF2\u4E34\u65F6\u9501\u5B9A" : "\u5BC6\u7801\u9519\u8BEF",
               alert: failure.locked
@@ -21923,7 +22674,7 @@ async function handlePasswordCallback(update) {
               text: t(locale2, "bot.auth.notAllowed"),
               buttons: generatePasswordKeyboard(0, locale2)
             });
-            await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale2, "bot.auth.notAllowedShort"), alert: true }));
+            await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale2, "bot.auth.notAllowedShort"), alert: true }));
             return;
           }
           passwordInputState.delete(userId);
@@ -21936,7 +22687,7 @@ async function handlePasswordCallback(update) {
               message: update.msgId,
               text: MSG.AUTH_2FA_PROMPT
             });
-            await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_2FA_TOAST }));
+            await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_2FA_TOAST }));
             return;
           }
           await persistAuthenticatedUser(userId);
@@ -21944,7 +22695,7 @@ async function handlePasswordCallback(update) {
             message: update.msgId,
             text: buildAuthSuccess()
           });
-          await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_SUCCESS }));
+          await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_SUCCESS }));
           return;
         }
       }
@@ -21954,11 +22705,11 @@ async function handlePasswordCallback(update) {
       text: MSG.AUTH_INPUT_PROMPT,
       buttons: generatePasswordKeyboard(state.password.length)
     });
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId }));
   } catch (error) {
     console.error("\u{1F916} \u5904\u7406\u5BC6\u7801\u56DE\u8C03\u5931\u8D25:", error);
     try {
-      await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId }));
+      await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId }));
     } catch (e) {
     }
   }
@@ -21968,7 +22719,7 @@ async function handleCleanupButtonCallback(update, cleanupId) {
   const userId = update.userId.toJSNumber();
   const locale = await getTelegramUserLocaleOrDefault(userId);
   if (!await isAuthenticatedAsync(userId)) {
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
     return;
   }
   try {
@@ -21981,14 +22732,14 @@ async function handleCleanupButtonCallback(update, cleanupId) {
     } catch (e) {
       console.error("\u{1F916} \u66F4\u65B0\u6E05\u7406\u7ED3\u679C\u6D88\u606F\u5931\u8D25:", e);
     }
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({
       queryId: update.queryId,
       message: result.success ? t(locale, "bot.callback.cleanupSuccess") : t(locale, "bot.callback.cleanupFailed")
     }));
   } catch (error) {
     console.error("\u{1F916} \u5904\u7406\u6E05\u7406\u56DE\u8C03\u5931\u8D25:", error);
     try {
-      await client.invoke(new Api16.messages.SetBotCallbackAnswer({
+      await client.invoke(new Api18.messages.SetBotCallbackAnswer({
         queryId: update.queryId,
         message: t(locale, "bot.callback.cleanupFailed")
       }));
@@ -22001,7 +22752,7 @@ async function handleUploadReceiptCallback(update, data) {
   const userId = update.userId.toJSNumber();
   const locale = await getTelegramUserLocaleOrDefault(userId);
   if (!await isAuthenticatedAsync(userId)) {
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
     return;
   }
   const match = data.match(/^receipt_(retry|failures)_([A-Za-z0-9_-]+)$/);
@@ -22010,25 +22761,25 @@ async function handleUploadReceiptCallback(update, data) {
   const chatId = resolveTaskChatIdForControl(taskId);
   const callbackChatId = callbackChatKey(update, userId);
   if (!chatId || callbackChatId !== messageChatKey({ chatId }, userId) || !canControlTask(taskId, chatId, userId)) {
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "bot.callback.taskCardInvalid"), alert: true }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "bot.callback.taskCardInvalid"), alert: true }));
     return;
   }
   if (action === "retry") {
     const result = await retryFailedDownloadTasks(50, taskId, chatId, userId);
     await refreshSilentProgress(client, update.peer, userId);
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: result.retried > 0 ? t(locale, "bot.callback.retryCount", { count: result.retried }) : t(locale, "bot.callback.noRetry") }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: result.retried > 0 ? t(locale, "bot.callback.retryCount", { count: result.retried }) : t(locale, "bot.callback.noRetry") }));
     return;
   }
   const details = listFailedDownloadTaskDetails(taskId, chatId, userId);
   await client.sendMessage(update.peer, { message: [t(locale, "bot.callback.failureDetailsTitle"), "", ...details.length ? details.slice(0, 30).map((item) => `\u2022 ${item}`) : [t(locale, "bot.callback.failureDetailsEmpty")]].join("\n") });
-  await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "bot.callback.failureDetailsSent") }));
+  await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "bot.callback.failureDetailsSent") }));
 }
 async function handleTaskQueueCallback(update, data) {
   if (!client) return;
   const userId = update.userId.toJSNumber();
   const locale = await getTelegramUserLocaleOrDefault(userId);
   if (!await isAuthenticatedAsync(userId)) {
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({
       queryId: update.queryId,
       message: MSG.AUTH_REQUIRED,
       alert: true
@@ -22047,7 +22798,7 @@ async function handleTaskQueueCallback(update, data) {
   })();
   const canonicalControlChatId = String(controlChatId || "").replace(/^-100/, "").replace(/^-/, "");
   if (!controlChatId || callbackChatId !== canonicalControlChatId || !canControlTask(taskId, controlChatId, userId)) {
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({
       queryId: update.queryId,
       message: t(locale, "bot.callback.taskUnavailable"),
       alert: true
@@ -22058,19 +22809,19 @@ async function handleTaskQueueCallback(update, data) {
     if (action === "pause") {
       const result = pauseDownloadTasks(taskId);
       await refreshSilentProgress(client, update.peer, userId);
-      await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: result.total > 0 ? t(locale, "bot.callback.queuePaused") : t(locale, "bot.callback.noPausableTasks") }));
+      await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: result.total > 0 ? t(locale, "bot.callback.queuePaused") : t(locale, "bot.callback.noPausableTasks") }));
       return;
     }
     if (action === "resume") {
       const result = resumeDownloadTasks(taskId);
       await refreshSilentProgress(client, update.peer, userId);
-      await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: result.total > 0 ? t(locale, "bot.callback.queueResumed") : t(locale, "bot.callback.noWaitingTasks") }));
+      await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: result.total > 0 ? t(locale, "bot.callback.queueResumed") : t(locale, "bot.callback.noWaitingTasks") }));
       return;
     }
     await cancelSilentTask(client, update.peer, taskId, update.msgId, userId);
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "bot.callback.backgroundCancelled"), alert: true }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "bot.callback.backgroundCancelled"), alert: true }));
   } catch (error) {
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({
       queryId: update.queryId,
       message: t(locale, "bot.callback.operationFailed", { error: error.message }),
       alert: true
@@ -22082,7 +22833,7 @@ async function handleTelegramDownloadModeCallback(update, data) {
   const userId = update.userId.toJSNumber();
   const locale = await getTelegramUserLocaleOrDefault(userId);
   if (!await isAuthenticatedAsync(userId)) {
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
     return;
   }
   const chatKey = callbackChatKey(update, userId);
@@ -22095,7 +22846,7 @@ async function handleTelegramDownloadModeCallback(update, data) {
     allowedActions: ["cancel", "mode_date", "mode_tag"]
   });
   if (!validation.ok) {
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "bot.wizard.callbackExpired"), alert: true }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "bot.wizard.callbackExpired"), alert: true }));
     return;
   }
   const record = telegramWizardStates.get(userId, chatKey);
@@ -22103,7 +22854,7 @@ async function handleTelegramDownloadModeCallback(update, data) {
   if (data === "tgd_cancel") {
     telegramWizardStates.delete(userId, chatKey);
     await client.editMessage(update.peer, { message: update.msgId, text: t(locale, "bot.wizard.downloadCancelled") });
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "bot.callback.cancelled") }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "bot.callback.cancelled") }));
     return;
   }
   if (data === "tgd_mode_date") {
@@ -22111,7 +22862,7 @@ async function handleTelegramDownloadModeCallback(update, data) {
     state.step = "source";
     putTelegramWizardState(userId, chatKey, state, record.originMessageId);
     await client.editMessage(update.peer, { message: update.msgId, text: buildTelegramWizardPrompt(state, locale) });
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "bot.wizard.modeDate") }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "bot.wizard.modeDate") }));
     return;
   }
   if (data === "tgd_mode_tag") {
@@ -22119,7 +22870,7 @@ async function handleTelegramDownloadModeCallback(update, data) {
     state.step = "source";
     putTelegramWizardState(userId, chatKey, state, record.originMessageId);
     await client.editMessage(update.peer, { message: update.msgId, text: buildTelegramWizardPrompt(state, locale) });
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "bot.wizard.modeTag") }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: t(locale, "bot.wizard.modeTag") }));
     return;
   }
 }
@@ -22128,7 +22879,7 @@ async function handleTelegramSubscriptionCallback(update, data) {
   const userId = update.userId.toJSNumber();
   const locale = await getTelegramUserLocaleOrDefault(userId);
   if (!await isAuthenticatedAsync(userId)) {
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
     return;
   }
   const parsed = parseTelegramSubscriptionCallback(data);
@@ -22139,11 +22890,11 @@ async function handleTelegramSubscriptionCallback(update, data) {
       message: update.msgId,
       text: buildTelegramWizardPrompt(state, locale)
     });
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u8BF7\u53D1\u9001\u9891\u9053" }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u8BF7\u53D1\u9001\u9891\u9053" }));
     return;
   }
   if (!parsed) {
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u8BA2\u9605\u6309\u94AE\u65E0\u6548\u6216\u5DF2\u8FC7\u671F", alert: true }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u8BA2\u9605\u6309\u94AE\u65E0\u6548\u6216\u5DF2\u8FC7\u671F", alert: true }));
     return;
   }
   const rows = await listManageableTelegramSubscriptions(userId);
@@ -22154,13 +22905,13 @@ async function handleTelegramSubscriptionCallback(update, data) {
       text: buildSubscriptionManagePanel2(rows, page.page, await getTelegramUserLocaleOrDefault(userId)),
       buttons: buildSubscriptionActionKeyboard(rows, page.page, await getTelegramUserLocaleOrDefault(userId))
     });
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u8BA2\u9605\u5217\u8868\u5DF2\u5237\u65B0" }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u8BA2\u9605\u5217\u8868\u5DF2\u5237\u65B0" }));
     return;
   }
   if (parsed.kind === "confirm" || parsed.kind === "back") {
     const pending = getPendingSubscriptionCancel(update, parsed.token, userId);
     if (!pending) {
-      await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u53D6\u6D88\u786E\u8BA4\u65E0\u6548\u6216\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u5237\u65B0\u8BA2\u9605\u5217\u8868", alert: true }));
+      await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u53D6\u6D88\u786E\u8BA4\u65E0\u6548\u6216\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u5237\u65B0\u8BA2\u9605\u5217\u8868", alert: true }));
       return;
     }
     pendingSubscriptionCancels.delete(parsed.token);
@@ -22178,7 +22929,7 @@ async function handleTelegramSubscriptionCallback(update, data) {
         ].join("\n"),
         buttons: buildSubscriptionActionKeyboard(rowsAfterCancel, page2.page, locale)
       });
-      await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: sub ? "\u5DF2\u53D6\u6D88\u8BA2\u9605" : "\u8BA2\u9605\u4E0D\u5B58\u5728\u6216\u5DF2\u7ECF\u53D6\u6D88", alert: true }));
+      await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: sub ? "\u5DF2\u53D6\u6D88\u8BA2\u9605" : "\u8BA2\u9605\u4E0D\u5B58\u5728\u6216\u5DF2\u7ECF\u53D6\u6D88", alert: true }));
       return;
     }
     const page = buildTelegramSubscriptionPage(rows, pending.page);
@@ -22187,33 +22938,33 @@ async function handleTelegramSubscriptionCallback(update, data) {
       text: buildSubscriptionManagePanel2(rows, page.page, await getTelegramUserLocaleOrDefault(userId)),
       buttons: buildSubscriptionActionKeyboard(rows, page.page, await getTelegramUserLocaleOrDefault(userId))
     });
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u5DF2\u8FD4\u56DE\u8BA2\u9605\u5217\u8868" }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u5DF2\u8FD4\u56DE\u8BA2\u9605\u5217\u8868" }));
     return;
   }
   if (parsed.kind !== "action") {
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u8BA2\u9605\u6309\u94AE\u65E0\u6548\u6216\u5DF2\u8FC7\u671F", alert: true }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u8BA2\u9605\u6309\u94AE\u65E0\u6548\u6216\u5DF2\u8FC7\u671F", alert: true }));
     return;
   }
   const target = rows.find((row) => String(row.id) === parsed.id);
   if (!target) {
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u8BA2\u9605\u4E0D\u5B58\u5728\u6216\u5DF2\u53D6\u6D88", alert: true }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u8BA2\u9605\u4E0D\u5B58\u5728\u6216\u5DF2\u53D6\u6D88", alert: true }));
     return;
   }
   if (parsed.action === "sync") {
     await requestTelegramSubscriptionSync(userId, parsed.id);
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u5DF2\u8BF7\u6C42\u7ACB\u5373\u540C\u6B65" }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u5DF2\u8BF7\u6C42\u7ACB\u5373\u540C\u6B65" }));
     return;
   }
   if (parsed.action === "pause" || parsed.action === "resume") {
     await setTelegramSubscriptionEnabled(userId, parsed.id, parsed.action === "resume");
     const refreshed = await listManageableTelegramSubscriptions(userId);
     await client.editMessage(update.peer, { message: update.msgId, text: buildSubscriptionManagePanel2(refreshed, parsed.page, locale), buttons: buildSubscriptionActionKeyboard(refreshed, parsed.page, locale) });
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: parsed.action === "resume" ? "\u5DF2\u6062\u590D\u8BA2\u9605" : "\u5DF2\u6682\u505C\u8BA2\u9605" }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: parsed.action === "resume" ? "\u5DF2\u6062\u590D\u8BA2\u9605" : "\u5DF2\u6682\u505C\u8BA2\u9605" }));
     return;
   }
   if (parsed.action === "from_now") {
     await setTelegramSubscriptionFromNow(userId, parsed.id);
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u6E38\u6807\u5DF2\u66F4\u65B0\u4E3A\u5F53\u524D\u6700\u65B0\u6D88\u606F" }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u6E38\u6807\u5DF2\u66F4\u65B0\u4E3A\u5F53\u524D\u6700\u65B0\u6D88\u606F" }));
     return;
   }
   if (parsed.action === "target") {
@@ -22221,28 +22972,28 @@ async function handleTelegramSubscriptionCallback(update, data) {
     await updateTelegramSubscriptionTarget(userId, parsed.id, current3 ? { mode: "follow_global" } : { mode: "fixed", provider: storageManager.getActiveTarget().provider.name, accountId: storageManager.getActiveTarget().accountId });
     const refreshed = await listManageableTelegramSubscriptions(userId);
     await client.editMessage(update.peer, { message: update.msgId, text: buildSubscriptionManagePanel2(refreshed, parsed.page, locale), buttons: buildSubscriptionActionKeyboard(refreshed, parsed.page, locale) });
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: current3 ? "\u5DF2\u6539\u4E3A\u8DDF\u968F\u5168\u5C40" : "\u5DF2\u56FA\u5B9A\u4E3A\u5F53\u524D\u76EE\u6807" }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: current3 ? "\u5DF2\u6539\u4E3A\u8DDF\u968F\u5168\u5C40" : "\u5DF2\u56FA\u5B9A\u4E3A\u5F53\u524D\u76EE\u6807" }));
     return;
   }
   if (parsed.action === "result") {
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: target.last_result ? JSON.stringify(target.last_result).slice(0, 180) : "\u6682\u65E0\u8FD0\u884C\u7ED3\u679C", alert: true }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: target.last_result ? JSON.stringify(target.last_result).slice(0, 180) : "\u6682\u65E0\u8FD0\u884C\u7ED3\u679C", alert: true }));
     return;
   }
   if (parsed.action === "retry") {
     const failed = await query(`SELECT id FROM telegram_background_jobs WHERE kind = 'subscription_sync' AND params->>'subscriptionId' = $1 AND status IN ('failed','completed_with_errors') ORDER BY updated_at DESC LIMIT 1`, [String(target.id)]);
     const retried = failed.rows[0] ? await retryTelegramBackgroundJob(userId, String(failed.rows[0].id), target.chat_id?.toString()) : null;
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: retried ? "\u5DF2\u91CD\u8BD5\u6700\u8FD1\u5931\u8D25\u9879" : "\u6CA1\u6709\u53EF\u91CD\u8BD5\u5931\u8D25\u9879" }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: retried ? "\u5DF2\u91CD\u8BD5\u6700\u8FD1\u5931\u8D25\u9879" : "\u6CA1\u6709\u53EF\u91CD\u8BD5\u5931\u8D25\u9879" }));
     return;
   }
   if (parsed.action === "backfill") {
     const state = { kind: "tg_date", step: "start_date", source: target.source };
     const sent = await client.sendMessage(update.peer, { message: buildTelegramWizardPrompt(state, locale) });
     putTelegramWizardState(userId, callbackChatKey(update, userId), state, sent.id);
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u8BF7\u8F93\u5165\u8865\u6293\u5F00\u59CB\u65E5\u671F" }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u8BF7\u8F93\u5165\u8865\u6293\u5F00\u59CB\u65E5\u671F" }));
     return;
   }
   if (parsed.action === "view") {
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({
       queryId: update.queryId,
       message: target.folder_override ? `\u4E13\u5C5E\u76EE\u5F55\uFF1A${target.folder_override}` : "\u5F53\u524D\u4F7F\u7528\u9ED8\u8BA4\u4FDD\u5B58\u8DEF\u5F84",
       alert: true
@@ -22260,7 +23011,7 @@ async function handleTelegramSubscriptionCallback(update, data) {
     };
     const sent = await client.sendMessage(update.peer, { message: buildTelegramWizardPrompt(state, locale) });
     putTelegramWizardState(userId, callbackChatKey(update, userId), state, sent.id);
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u8BF7\u53D1\u9001\u65B0\u7684\u4E13\u5C5E\u76EE\u5F55" }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u8BF7\u53D1\u9001\u65B0\u7684\u4E13\u5C5E\u76EE\u5F55" }));
     return;
   }
   if (parsed.action === "clear") {
@@ -22272,12 +23023,12 @@ async function handleTelegramSubscriptionCallback(update, data) {
       text: buildSubscriptionManagePanel2(rowsAfterClear, page.page, locale),
       buttons: buildSubscriptionActionKeyboard(rowsAfterClear, page.page, locale)
     });
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u5DF2\u6E05\u9664\u4E13\u5C5E\u76EE\u5F55" }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u5DF2\u6E05\u9664\u4E13\u5C5E\u76EE\u5F55" }));
     return;
   }
   if (parsed.action === "cancel") {
     await editSubscriptionCancelConfirmation(update, userId, target, parsed.page);
-    await client.invoke(new Api16.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u8BF7\u786E\u8BA4\u662F\u5426\u53D6\u6D88\u8BA2\u9605" }));
+    await client.invoke(new Api18.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: "\u8BF7\u786E\u8BA4\u662F\u5426\u53D6\u6D88\u8BA2\u9605" }));
   }
 }
 async function initTelegramBot(credentialsOverride) {
@@ -22365,15 +23116,15 @@ async function initTelegramBot(credentialsOverride) {
       const savedFingerprint = await getSetting(TELEGRAM_BOT_COMMAND_MENU_FINGERPRINT_SETTING, "");
       if (savedFingerprint !== commandMenuFingerprint) {
         for (const { locale, langCode } of menuLocales) {
-          const commands = buildBotCommandMenu(locale).map((command) => new Api16.BotCommand(command));
-          await withTelegramClientDeadline(client.invoke(new Api16.bots.SetBotCommands({
-            scope: new Api16.BotCommandScopeDefault(),
+          const commands = buildBotCommandMenu(locale).map((command) => new Api18.BotCommand(command));
+          await withTelegramClientDeadline(client.invoke(new Api18.bots.SetBotCommands({
+            scope: new Api18.BotCommandScopeDefault(),
             langCode,
             commands
           })), 1e4, "Telegram Bot \u547D\u4EE4\u83DC\u5355\u6CE8\u518C\u8D85\u65F6\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5");
         }
-        await withTelegramClientDeadline(client.invoke(new Api16.bots.ResetBotCommands({
-          scope: new Api16.BotCommandScopeDefault(),
+        await withTelegramClientDeadline(client.invoke(new Api18.bots.ResetBotCommands({
+          scope: new Api18.BotCommandScopeDefault(),
           langCode: "ru"
         })), 1e4, "Telegram Bot legacy command menu cleanup timed out");
         await setSetting(TELEGRAM_BOT_COMMAND_MENU_FINGERPRINT_SETTING, commandMenuFingerprint);
@@ -22556,9 +23307,9 @@ ${t(locale, "bot.link.renameHelp")}`, parseMode: false });
               await message.reply({
                 message: t(locale, "bot.link.reuseFolder", { folder: choice.folder, date: choice.dateFolder }),
                 parseMode: false,
-                buttons: new Api16.ReplyInlineMarkup({ rows: [new Api16.KeyboardButtonRow({ buttons: [
-                  new Api16.KeyboardButtonCallback({ text: t(locale, "bot.link.folderYes"), data: Buffer.from(`linkfolder_${choice.token}_yes`) }),
-                  new Api16.KeyboardButtonCallback({ text: t(locale, "bot.link.folderNo"), data: Buffer.from(`linkfolder_${choice.token}_no`) })
+                buttons: new Api18.ReplyInlineMarkup({ rows: [new Api18.KeyboardButtonRow({ buttons: [
+                  new Api18.KeyboardButtonCallback({ text: t(locale, "bot.link.folderYes"), data: Buffer.from(`linkfolder_${choice.token}_yes`) }),
+                  new Api18.KeyboardButtonCallback({ text: t(locale, "bot.link.folderNo"), data: Buffer.from(`linkfolder_${choice.token}_no`) })
                 ] })] })
               });
               return;
@@ -22570,6 +23321,7 @@ ${t(locale, "bot.link.renameHelp")}`, parseMode: false });
           return;
         }
         if (!text.startsWith("/")) {
+          if (await applyPendingBotSearchFolderInput(message, senderId, text)) return;
           try {
             if (await applyPendingTelegramFileMutation(message, senderId, text)) return;
           } catch (error) {
@@ -22757,6 +23509,14 @@ ${buildPathPreviewLine(appliedPath.folder)}
         }
         if (text === "/find" || text.startsWith("/find ")) {
           await handleFind(message, text.split(/\s+/).slice(1), await getTelegramUserLocaleOrDefault(senderId));
+          return;
+        }
+        if (text === "/search" || text.startsWith("/search ")) {
+          if (!await isAuthenticatedAsync(senderId)) {
+            await message.reply({ message: MSG.AUTH_REQUIRED });
+            return;
+          }
+          await handleGlobalChannelSearch(message, senderId, text.slice("/search".length), await getTelegramUserLocaleOrDefault(senderId));
           return;
         }
         if (text === "/list" || text.startsWith("/list ")) {
@@ -22972,6 +23732,10 @@ ${buildPathPreviewLine(appliedPath.folder)}
         }
         if (data.startsWith("linkfolder_")) {
           await handleLinkFolderChoice(callbackUpdate, data);
+          return;
+        }
+        if (data.startsWith("gsearch_")) {
+          await handleGlobalSearchCallback(callbackUpdate, data);
           return;
         }
         if (data.startsWith("lang_")) {
@@ -27583,7 +28347,7 @@ var MAX_TOTAL_BYTES = Math.max(MAX_CHUNK_BYTES, (parseInt(process.env.MAX_CHUNK_
 var GLOBAL_BUDGET_BYTES = Math.max(MAX_TOTAL_BYTES, (parseInt(process.env.CHUNK_GLOBAL_BUDGET_GB || "40", 10) || 40) * 1024 ** 3);
 var DISK_RESERVE_BYTES = Math.max(1024 ** 3, (parseInt(process.env.CHUNK_DISK_RESERVE_GB || "8", 10) || 8) * 1024 ** 3);
 var MAX_TOTAL_CHUNKS = Math.max(1, parseInt(process.env.MAX_TOTAL_CHUNKS || "50000", 10) || 5e4);
-var SESSION_TTL_MS = Math.max(60 * 60 * 1e3, parseInt(process.env.CHUNK_SESSION_TTL_MS || String(24 * 60 * 60 * 1e3), 10));
+var SESSION_TTL_MS2 = Math.max(60 * 60 * 1e3, parseInt(process.env.CHUNK_SESSION_TTL_MS || String(24 * 60 * 60 * 1e3), 10));
 var COMPLETION_LEASE_MS = Math.max(6e4, parseInt(process.env.CHUNK_COMPLETION_LEASE_MS || String(30 * 60 * 1e3), 10));
 [UPLOAD_DIR6, THUMBNAIL_DIR5, CHUNK_DIR].forEach((dir) => fs21.mkdirSync(dir, { recursive: true }));
 var chunkRepository = new PostgresChunkUploadSessionRepository(pool);
@@ -27708,7 +28472,7 @@ router6.post("/init", async (req, res) => {
       status: "open",
       targetProvider: target.provider.name,
       targetAccountId: target.accountId,
-      expiresAt: new Date(now.getTime() + SESSION_TTL_MS),
+      expiresAt: new Date(now.getTime() + SESSION_TTL_MS2),
       completionToken: null,
       completionExpiresAt: null,
       completedFileId: null,
@@ -28724,11 +29488,152 @@ router8.post("/decisions/:decisionId/review", requireAuth, async (req, res) => {
 });
 var subscriptions_default = router8;
 
-// src/routes/system.ts
+// src/routes/search.ts
 import { Router as Router9 } from "express";
+init_storage();
+var router9 = Router9();
+router9.use((_req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  next();
+});
+function sanitizeCursors(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return void 0;
+  const out = {};
+  for (const [accountId, value] of Object.entries(raw)) {
+    if (!accountId || !value || typeof value !== "object") continue;
+    const entry = value;
+    const offsetRate = Number(entry.offsetRate || 0);
+    const offsetId = Number(entry.offsetId || 0);
+    if (!Number.isFinite(offsetRate) || !Number.isFinite(offsetId)) continue;
+    out[accountId] = {
+      offsetRate: Math.max(0, Math.floor(offsetRate)),
+      offsetId: Math.max(0, Math.floor(offsetId)),
+      ...typeof entry.offsetPeerChannelId === "string" && /^\d+$/.test(entry.offsetPeerChannelId) ? { offsetPeerChannelId: entry.offsetPeerChannelId } : {},
+      ...typeof entry.offsetPeerAccessHash === "string" && /^-?\d+$/.test(entry.offsetPeerAccessHash) ? { offsetPeerAccessHash: entry.offsetPeerAccessHash } : {}
+    };
+  }
+  return Object.keys(out).length > 0 ? out : void 0;
+}
+router9.get("/telegram/accounts", requireAuth, async (_req, res) => {
+  try {
+    const accounts = await telegramAccountRepository.listEnabledAccounts();
+    const runtimeById = new Map(telegramUserClientPool.getRuntimeState().map((row) => [row.accountId, row]));
+    res.json({
+      accounts: accounts.map((account) => {
+        const runtime = runtimeById.get(account.id);
+        const cooldownUntilMs = account.cooldownUntil ? new Date(account.cooldownUntil).getTime() : 0;
+        const cooldownSeconds = cooldownUntilMs > Date.now() ? Math.max(1, Math.ceil((cooldownUntilMs - Date.now()) / 1e3)) : 0;
+        return {
+          id: account.id,
+          label: account.displayName || (account.username ? `@${account.username}` : account.id.slice(0, 8)),
+          username: account.username,
+          healthState: account.healthState,
+          connected: Boolean(runtime?.connected),
+          cooldownSeconds
+        };
+      })
+    });
+  } catch (error) {
+    console.error("\u83B7\u53D6 Telegram \u641C\u7D22\u8D26\u53F7\u5217\u8868\u5931\u8D25:", error);
+    res.status(500).json({ error: "\u83B7\u53D6\u8D26\u53F7\u5217\u8868\u5931\u8D25" });
+  }
+});
+router9.post("/telegram", requireAuth, async (req, res) => {
+  const query2 = String(req.body?.query || "").trim();
+  if (!query2) {
+    return res.status(400).json({ error: "\u8BF7\u8F93\u5165\u641C\u7D22\u5173\u952E\u8BCD" });
+  }
+  if (query2.length > 200) {
+    return res.status(400).json({ error: "\u641C\u7D22\u5173\u952E\u8BCD\u8FC7\u957F\uFF08\u6700\u591A 200 \u5B57\uFF09" });
+  }
+  const accountId = typeof req.body?.accountId === "string" && req.body.accountId.trim() ? req.body.accountId.trim() : void 0;
+  const limit = Math.max(1, Math.min(50, Math.floor(Number(req.body?.limit) || 20)));
+  const cursors = sanitizeCursors(req.body?.cursors);
+  try {
+    const result = await searchTelegramChannelVideos({ query: query2, accountId, limit, cursors });
+    res.json(result);
+  } catch (error) {
+    console.error("Telegram \u9891\u9053\u89C6\u9891\u641C\u7D22\u5931\u8D25:", error);
+    res.status(500).json({ error: error instanceof Error ? error.message : "\u641C\u7D22\u5931\u8D25" });
+  }
+});
+router9.post("/telegram/download", requireAuth, async (req, res) => {
+  const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
+  if (rawItems.length === 0) {
+    return res.status(400).json({ error: "\u8BF7\u9009\u62E9\u81F3\u5C11\u4E00\u4E2A\u89C6\u9891" });
+  }
+  if (rawItems.length > 50) {
+    return res.status(400).json({ error: "\u5355\u6B21\u6700\u591A\u540C\u65F6\u63D0\u4EA4 50 \u4E2A\u89C6\u9891" });
+  }
+  const rawFolder = typeof req.body?.folderName === "string" ? req.body.folderName.trim() : "";
+  let folderOverride;
+  try {
+    folderOverride = rawFolder ? normalizeFolderPath(rawFolder) : telegramMessageLinkFolderName({ source: "@search", messageId: 1 });
+  } catch (error) {
+    return res.status(400).json({ error: error instanceof Error ? error.message : "\u4FDD\u5B58\u76EE\u5F55\u683C\u5F0F\u65E0\u6548" });
+  }
+  const targetProvider = typeof req.body?.targetProvider === "string" && req.body.targetProvider.trim() ? req.body.targetProvider.trim() : void 0;
+  const targetAccountId = typeof req.body?.targetAccountId === "string" && req.body.targetAccountId.trim() ? req.body.targetAccountId.trim() : null;
+  let target;
+  try {
+    target = targetProvider ? storageManager.getTarget(targetProvider, targetAccountId) : storageManager.getActiveTarget();
+  } catch (error) {
+    return res.status(400).json({ error: error instanceof Error ? error.message : "\u76EE\u6807\u5B58\u50A8\u4E0D\u53EF\u7528" });
+  }
+  const grouped = /* @__PURE__ */ new Map();
+  for (const item of rawItems) {
+    const source = typeof item?.source === "string" ? item.source.trim() : "";
+    const messageId = Number(item?.messageId);
+    if (!source || !Number.isSafeInteger(messageId) || messageId <= 0) continue;
+    const preferredAccountId = typeof item?.accountId === "string" && item.accountId.trim() ? item.accountId.trim() : void 0;
+    const requestedFileName = typeof item?.fileName === "string" && item.fileName.trim() ? item.fileName.trim() : void 0;
+    const key = `${source.toLowerCase()}::${preferredAccountId || ""}`;
+    const bucket = grouped.get(key) || { source, preferredAccountId, messageIds: [], fileNames: {} };
+    bucket.messageIds.push(messageId);
+    if (requestedFileName) bucket.fileNames[messageId] = requestedFileName;
+    grouped.set(key, bucket);
+  }
+  if (grouped.size === 0) {
+    return res.status(400).json({ error: "\u672A\u63D0\u4F9B\u6709\u6548\u7684\u9891\u9053\u6D88\u606F\u53C2\u6570" });
+  }
+  const jobs = [];
+  const errors = [];
+  for (const group of grouped.values()) {
+    try {
+      const created = await createChannelSearchDownloadJob({
+        source: group.source,
+        messageIds: group.messageIds,
+        fileNames: Object.keys(group.fileNames).length > 0 ? group.fileNames : void 0,
+        folderOverride,
+        target,
+        preferredAccountId: group.preferredAccountId
+      });
+      jobs.push({ jobId: created.jobId, source: group.source, totalCount: created.totalCount });
+    } catch (error) {
+      errors.push({
+        source: group.source,
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
+  }
+  if (jobs.length === 0) {
+    return res.status(502).json({ error: errors[0]?.error || "\u521B\u5EFA\u4E0B\u8F7D\u4EFB\u52A1\u5931\u8D25", errors });
+  }
+  res.json({
+    jobs,
+    totalJobs: jobs.length,
+    totalItems: jobs.reduce((sum, job) => sum + job.totalCount, 0),
+    folder: folderOverride,
+    errors
+  });
+});
+var search_default = router9;
+
+// src/routes/system.ts
+import { Router as Router10 } from "express";
 import { rateLimit as rateLimit5 } from "express-rate-limit";
 function createSystemRouter(checker) {
-  const router9 = Router9();
+  const router10 = Router10();
   const updater2 = getDockerUpdater();
   const autoUpdater2 = getDockerAutoUpdater();
   const manualCheckLimiter = rateLimit5({
@@ -28739,7 +29644,7 @@ function createSystemRouter(checker) {
     legacyHeaders: false
   });
   const noStore2 = (res) => res.setHeader("Cache-Control", "no-store");
-  router9.get("/update-status", requireAuth, async (_req, res) => {
+  router10.get("/update-status", requireAuth, async (_req, res) => {
     noStore2(res);
     try {
       res.json(await checker.getStatus());
@@ -28748,7 +29653,7 @@ function createSystemRouter(checker) {
       res.status(500).json({ error: "\u8BFB\u53D6\u7248\u672C\u72B6\u6001\u5931\u8D25" });
     }
   });
-  router9.post("/update-check", requireAuth, manualCheckLimiter, async (_req, res) => {
+  router10.post("/update-check", requireAuth, manualCheckLimiter, async (_req, res) => {
     noStore2(res);
     try {
       res.json(await checker.checkNow());
@@ -28757,11 +29662,11 @@ function createSystemRouter(checker) {
       res.status(500).json({ error: "\u68C0\u67E5\u7248\u672C\u5931\u8D25" });
     }
   });
-  router9.get("/docker-update", requireAuth, async (_req, res) => {
+  router10.get("/docker-update", requireAuth, async (_req, res) => {
     noStore2(res);
     res.json(await updater2.status());
   });
-  router9.post("/docker-update", requireAuth, manualCheckLimiter, async (req, res) => {
+  router10.post("/docker-update", requireAuth, manualCheckLimiter, async (req, res) => {
     noStore2(res);
     if (!req.is("application/json") || req.body?.confirm !== true) {
       return res.status(400).json({ code: "DOCKER_UPDATE_CONFIRM_REQUIRED" });
@@ -28773,7 +29678,7 @@ function createSystemRouter(checker) {
       res.status(status).json({ code: "DOCKER_UPDATE_UNAVAILABLE" });
     }
   });
-  router9.get("/docker-update/auto", requireAuth, async (_req, res) => {
+  router10.get("/docker-update/auto", requireAuth, async (_req, res) => {
     noStore2(res);
     try {
       res.json(await autoUpdater2.state());
@@ -28782,7 +29687,7 @@ function createSystemRouter(checker) {
       res.status(500).json({ code: "DOCKER_AUTO_UPDATE_UNAVAILABLE" });
     }
   });
-  router9.put("/docker-update/auto", requireAuth, async (req, res) => {
+  router10.put("/docker-update/auto", requireAuth, async (req, res) => {
     noStore2(res);
     if (!req.is("application/json")) return res.status(400).json({ code: "DOCKER_AUTO_UPDATE_INVALID" });
     try {
@@ -28791,7 +29696,7 @@ function createSystemRouter(checker) {
       res.status(400).json({ code: "DOCKER_AUTO_UPDATE_INVALID", error: error instanceof Error ? error.message : String(error) });
     }
   });
-  return router9;
+  return router10;
 }
 
 // src/index.ts
@@ -29079,6 +29984,7 @@ app.use("/api/v1/upload", apiRouter);
 app.use("/api/chunked", requireAuth, chunkedUpload_default);
 app.use("/api/tasks", tasks_default);
 app.use("/api/subscriptions", subscriptions_default);
+app.use("/api/search", search_default);
 app.use("/api/storage", storage_default);
 app.use("/api/system", createSystemRouter(updateChecker));
 var applicationReady = false;
