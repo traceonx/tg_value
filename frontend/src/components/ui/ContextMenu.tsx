@@ -1,7 +1,12 @@
-import { motion, AnimatePresence } from "framer-motion";
 import { Pencil, Download, Trash2, Star, FolderInput } from "lucide-react";
-import { useEffect, useRef } from "react";
-import { createPortal } from "react-dom";
+import { Fragment, useEffect } from "react";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from "./DropdownMenu";
 
 export interface ContextMenuItem {
     label: string;
@@ -19,85 +24,63 @@ interface ContextMenuProps {
 }
 
 export const ContextMenu = ({ x, y, isOpen, onClose, items }: ContextMenuProps) => {
-    const menuRef = useRef<HTMLDivElement>(null);
-
     useEffect(() => {
         if (!isOpen) return;
-
-        const handleClickOutside = (e: MouseEvent) => {
-            if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-                onClose();
-            }
-        };
-
-        const handleEscape = (e: KeyboardEvent) => {
-            if (e.key === "Escape") onClose();
-        };
-
         const handleScroll = () => onClose();
-
-        document.addEventListener("mousedown", handleClickOutside);
-        document.addEventListener("keydown", handleEscape);
         window.addEventListener("scroll", handleScroll, true);
-
         return () => {
-            document.removeEventListener("mousedown", handleClickOutside);
-            document.removeEventListener("keydown", handleEscape);
             window.removeEventListener("scroll", handleScroll, true);
         };
     }, [isOpen, onClose]);
 
-    // Adjust position to keep menu within viewport
-    useEffect(() => {
-        if (!isOpen || !menuRef.current) return;
-        const menu = menuRef.current;
-        const rect = menu.getBoundingClientRect();
-        const vw = window.innerWidth;
-        const vh = window.innerHeight;
+    if (!isOpen) return null;
 
-        if (rect.right > vw) {
-            menu.style.left = `${x - rect.width}px`;
-        }
-        if (rect.bottom > vh) {
-            menu.style.top = `${y - rect.height}px`;
-        }
-    }, [isOpen, x, y]);
-
-    return createPortal(
-        <AnimatePresence>
-            {isOpen && (
-                <motion.div
-                    role="menu"
-                    ref={menuRef}
-                    initial={{ opacity: 0, scale: 0.92 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.92 }}
-                    transition={{ duration: 0.12 }}
-                    className="fixed z-[9999] min-w-[168px] overflow-hidden rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-2xl ring-1 ring-black/5 dark:ring-white/10"
+    return (
+        <DropdownMenu
+            open={isOpen}
+            onOpenChange={(open) => {
+                if (!open) onClose();
+            }}
+            modal={false}
+        >
+            <DropdownMenuTrigger asChild>
+                <span
+                    aria-hidden="true"
+                    className="pointer-events-none fixed h-px w-px"
                     style={{ left: x, top: y }}
-                >
-                    {items.map((item, index) => (
-                        <button
-                            role="menuitem"
-                            key={index}
-                            className={`w-full min-h-11 flex items-center gap-3 px-4 py-3 text-base md:text-sm rounded-lg transition-colors text-left font-medium touch-manipulation ${item.variant === "danger"
-                                ? "text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10"
-                                : "text-foreground hover:bg-muted"
-                                }`}
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                item.onClick();
-                                onClose();
-                            }}
-                        >
-                            {item.icon}
-                            {item.label}
-                        </button>
-                    ))}
-                </motion.div>
-            )}
-        </AnimatePresence>,
-        document.body
+                />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+                align="start"
+                side="bottom"
+                sideOffset={2}
+                collisionPadding={8}
+                className="min-w-[176px]"
+            >
+                {items.map((item, index) => {
+                    const showSeparator =
+                        item.variant === "danger" &&
+                        index > 0 &&
+                        items[index - 1]?.variant !== "danger";
+                    return (
+                        <Fragment key={`${item.label}-${index}`}>
+                            {showSeparator && <DropdownMenuSeparator />}
+                            <DropdownMenuItem
+                                variant={item.variant === "danger" ? "danger" : "default"}
+                                className="min-h-11 gap-3 px-3.5 py-2.5 text-base md:min-h-10 md:py-2 md:text-sm"
+                                onSelect={() => {
+                                    item.onClick();
+                                    onClose();
+                                }}
+                            >
+                                {item.icon}
+                                <span>{item.label}</span>
+                            </DropdownMenuItem>
+                        </Fragment>
+                    );
+                })}
+            </DropdownMenuContent>
+        </DropdownMenu>
     );
 };
 
