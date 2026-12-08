@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Folder, Settings, Menu, X, Star, LogOut, ListChecks, ListFilter, Monitor, Moon, Sun, UploadCloud, ExternalLink, Sparkles, LayoutDashboard, Search } from "lucide-react";
+import { Folder, Settings, Menu, X, Star, LogOut, ListChecks, ListFilter, Monitor, Moon, Sun, UploadCloud, ExternalLink, Sparkles, LayoutDashboard, Search, Layers } from "lucide-react";
 import { Button } from "../ui/Button";
 import { cn } from "../../lib/utils";
 import { useTranslation } from "react-i18next";
@@ -18,7 +18,7 @@ const HeaderThemeSwitch = () => {
         { value: "system" as const, label: t('settings.general.themeSystem'), icon: Monitor },
     ];
     return (
-        <div data-testid="header-theme-switch" className="flex items-center gap-0.5 rounded-lg border border-border/60 bg-muted/50 p-1" role="group" aria-label={t('settings.general.theme')}>
+        <div data-testid="header-theme-switch" className="mp-glass-popup flex items-center gap-0.5 rounded-xl p-1" role="group" aria-label={t('settings.general.theme')}>
             {options.map(option => {
                 const Icon = option.icon;
                 const selected = theme === option.value;
@@ -26,7 +26,10 @@ const HeaderThemeSwitch = () => {
                     <button
                         key={option.value}
                         type="button"
-                        className={cn("flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", selected && "bg-background text-foreground shadow-sm")}
+                        className={cn(
+                            "flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-all duration-[180ms] hover:bg-primary/[0.08] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                            selected && "bg-primary/15 text-primary shadow-sm dark:bg-primary/25 dark:text-primary-foreground",
+                        )}
                         onClick={() => setTheme(option.value)}
                         aria-label={option.label}
                         title={option.label}
@@ -37,6 +40,30 @@ const HeaderThemeSwitch = () => {
                 );
             })}
         </div>
+    );
+};
+
+const HeaderGlassToggle = () => {
+    const { glass, setGlass } = useTheme();
+    const { t } = useTranslation();
+    const label = glass ? t('settings.general.liquidGlassOn') : t('settings.general.liquidGlassOff');
+    return (
+        <button
+            type="button"
+            data-testid="header-glass-toggle"
+            onClick={() => setGlass(!glass)}
+            aria-label={label}
+            title={label}
+            aria-pressed={glass}
+            className={cn(
+                "mp-glass-popup flex h-10 w-10 items-center justify-center rounded-xl transition-all duration-[180ms] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                glass
+                    ? "text-primary ring-1 ring-primary/30"
+                    : "text-muted-foreground hover:text-foreground",
+            )}
+        >
+            <Layers className="h-4 w-4" />
+        </button>
     );
 };
 
@@ -56,14 +83,14 @@ const SidebarItem = ({ icon: Icon, label, isActive, href, onNavigate, collapsed 
             aria-current={isActive ? 'page' : undefined}
             onClick={(event) => { if (onNavigate) { event.preventDefault(); onNavigate(); } }}
             className={cn(
-                "group relative flex h-11 w-full items-center gap-3 text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                collapsed ? "justify-center rounded-lg px-2" : "rounded-lg px-4",
+                "group relative flex h-10 w-full items-center gap-3 rounded-[10px] text-[14px] transition-all duration-[180ms] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                collapsed ? "justify-center px-2" : "px-3.5",
                 isActive
-                    ? cn("bg-primary font-medium text-primary-foreground shadow-primary", !collapsed && "-ml-4 w-[calc(100%+1rem)] rounded-l-none rounded-r-full pl-8")
-                    : "text-foreground/90 hover:bg-foreground/[0.06]",
+                    ? "mp-nav-active font-semibold"
+                    : "text-foreground/80 hover:bg-primary/[0.06] hover:text-foreground",
             )}
         >
-            <Icon className="h-5 w-5 shrink-0" />
+            <Icon className="h-[18px] w-[18px] shrink-0" />
             {!collapsed && <span className="flex-1 truncate text-left">{label}</span>}
         </a>
     );
@@ -197,21 +224,21 @@ export const AppLayout = ({ children, activeCategory, onCategoryChange, storageS
     };
 
     return (
-        <div className="flex h-screen w-full overflow-hidden bg-background font-sans">
-            {/* Sidebar - Desktop */}
+        <div className="flex h-screen w-full overflow-hidden bg-transparent font-sans">
+            {/* Sidebar - Desktop (MoviePilot V3 Floating Inset Navigation: 8px inset, 16px radius) */}
             <motion.aside
                 initial={false}
-                animate={{ width: isSidebarOpen ? 260 : 80 }}
-                className="hidden md:flex h-full flex-col bg-background transition-all duration-300 ease-[cubic-bezier(0.25,0.1,0.25,1)]"
+                animate={{ width: isSidebarOpen ? 256 : 76 }}
+                className="mp-glass-nav hidden md:flex m-2 mr-0 h-[calc(100%-1rem)] shrink-0 flex-col rounded-[16px] overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)]"
             >
-                <div className="flex h-[72px] items-center px-5 gap-3 justify-between shrink-0">
+                <div className="flex h-[68px] items-center px-4 gap-3 justify-between shrink-0">
                     <div className={cn("flex items-center gap-3 overflow-hidden", !isSidebarOpen && "justify-center w-full")}>
-                        <img src="/logo-80.webp?v=tg-vault" alt="TG Vault" width="40" height="40" decoding="async" className="h-10 w-10 rounded-xl object-contain shadow-sm" />
+                        <img src="/logo-80.webp?v=tg-vault" alt="TG Vault" width="38" height="38" decoding="async" className="h-9 w-9 rounded-xl object-contain shadow-sm" />
                         {isSidebarOpen && (
                             <motion.span
                                 initial={{ opacity: 0 }}
                                 animate={{ opacity: 1 }}
-                                className="font-bold tracking-tight text-xl truncate"
+                                className="font-semibold tracking-tight text-lg truncate"
                             >
                                 {t("app.title")}
                             </motion.span>
@@ -222,7 +249,7 @@ export const AppLayout = ({ children, activeCategory, onCategoryChange, storageS
                 {renderSidebarContent(false)}
 
                 {!isSidebarOpen && (
-                    <div className="flex flex-col items-center py-4 gap-4 border-t border-border">
+                    <div className="flex flex-col items-center py-4 gap-3 border-t border-border/60">
                         <LanguageToggle compact className="w-14 px-1 [&_svg]:hidden [&_select]:w-full" />
                         <Button variant="ghost" size="icon" onClick={() => setIsSidebarOpen(true)} aria-label={t('sidebar.expand')} title={t('sidebar.expand')}>
                             <Menu className="h-4 w-4" />
@@ -243,19 +270,19 @@ export const AppLayout = ({ children, activeCategory, onCategoryChange, storageS
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0 }}
                             onClick={() => setIsMobileMenuOpen(false)}
-                            className="fixed inset-0 z-40 bg-background/80 backdrop-blur-sm md:hidden"
+                            className="mp-glass-scrim fixed inset-0 z-40 md:hidden"
                         />
                         <motion.div
                             initial={{ x: "100%" }}
                             animate={{ x: 0 }}
                             exit={{ x: "100%" }}
-                            transition={{ type: "spring", damping: 20, stiffness: 300 }}
-                            className="fixed inset-y-0 right-0 z-50 h-full w-4/5 max-w-xs bg-background p-6 shadow-xl md:hidden flex flex-col"
+                            transition={{ type: "spring", damping: 24, stiffness: 300 }}
+                            className="mp-glass-nav fixed inset-y-2 right-2 z-50 w-4/5 max-w-xs rounded-[20px] p-5 shadow-2xl md:hidden flex flex-col"
                         >
-                            <div className="flex items-center justify-between mb-8">
-                                <div className="flex items-center gap-2">
-                                    <img src="/logo-80.webp?v=tg-vault" alt="TG Vault" width="40" height="40" decoding="async" className="h-10 w-10 rounded-xl object-contain shadow-sm" />
-                                    <span className="font-bold text-xl">{t("app.title")}</span>
+                            <div className="flex items-center justify-between mb-6">
+                                <div className="flex items-center gap-2.5">
+                                    <img src="/logo-80.webp?v=tg-vault" alt="TG Vault" width="38" height="38" decoding="async" className="h-9 w-9 rounded-xl object-contain shadow-sm" />
+                                    <span className="font-semibold text-lg">{t("app.title")}</span>
                                 </div>
                                 <Button size="icon" variant="ghost" onClick={() => setIsMobileMenuOpen(false)} aria-label={t('sidebar.closeNavigation')} title={t('sidebar.closeNavigation')}>
                                     <X className="h-5 w-5" />
@@ -269,47 +296,48 @@ export const AppLayout = ({ children, activeCategory, onCategoryChange, storageS
             </AnimatePresence>
 
             {/* Main Content */}
-            <main className="flex-1 flex flex-col h-full min-h-0 overflow-hidden relative bg-background">
-                <header data-testid="app-header" className="h-[72px] min-w-0 px-4 sm:px-8 flex items-center justify-between bg-background max-md:bg-card max-md:shadow-card transition-all">
-                    <div data-testid="mobile-brand" className="flex min-w-0 items-center gap-2 md:hidden">
-                        <img src="/logo-80.webp?v=tg-vault" alt="TG Vault" width="40" height="40" decoding="async" className="h-10 w-10 shrink-0 rounded-xl object-contain shadow-sm" />
-                        <div className="flex min-w-0 flex-col justify-center h-full pt-4 pb-4">
-                            <h1 className="text-xl font-bold tracking-tight text-foreground">{t("app.title")}</h1>
-                            <p className="text-xs text-muted-foreground">{categories.find(c => c.id === activeCategory)?.label || activeCategory}</p>
+            <main className="flex-1 flex flex-col h-full min-h-0 overflow-hidden relative bg-transparent">
+                <header data-testid="app-header" className="h-[68px] min-w-0 px-4 sm:px-6 flex items-center justify-between bg-transparent max-md:mp-glass-nav max-md:m-2 max-md:mb-0 max-md:rounded-[16px] transition-all">
+                    <div data-testid="mobile-brand" className="flex min-w-0 items-center gap-2.5 md:hidden">
+                        <img src="/logo-80.webp?v=tg-vault" alt="TG Vault" width="36" height="36" decoding="async" className="h-9 w-9 shrink-0 rounded-xl object-contain shadow-sm" />
+                        <div className="flex min-w-0 flex-col justify-center">
+                            <h1 className="text-base font-semibold tracking-tight text-foreground leading-tight">{t("app.title")}</h1>
+                            <p className="text-xs text-muted-foreground truncate">{categories.find(c => c.id === activeCategory)?.label || activeCategory}</p>
                         </div>
                     </div>
 
                     <div data-testid="header-actions" className="ml-auto flex shrink-0 items-center gap-2">
                         <LanguageToggle compact className="max-[420px]:w-[84px] max-[420px]:px-2 max-[420px]:[&_svg]:hidden max-[420px]:[&_select]:w-full max-[420px]:[&_select]:max-w-none" />
+                        <div className="max-[420px]:hidden"><HeaderGlassToggle /></div>
                         <div className="max-[420px]:hidden"><HeaderThemeSwitch /></div>
                         <div className="md:hidden">
                             <Button size="icon" variant="ghost" onClick={() => setIsMobileMenuOpen(true)} aria-label={t('sidebar.openNavigation')} title={t('sidebar.openNavigation')}>
-                                <Menu className="h-6 w-6" />
+                                <Menu className="h-5 w-5" />
                             </Button>
                         </div>
                     </div>
                 </header>
                 {showUpdateBanner && updateStatus && (
-                    <div className="border-b border-sky-200/70 bg-sky-50/90 px-4 py-3 text-sky-950 dark:border-sky-900/70 dark:bg-sky-950/35 dark:text-sky-100 sm:px-8" role="status">
+                    <div className="mp-glass-popup mx-4 mt-1 rounded-xl border-[#007AFF]/25 px-4 py-2.5 text-foreground sm:mx-6" role="status">
                         <div className="mx-auto flex max-w-7xl items-start gap-3 sm:items-center">
-                            <span className="mt-0.5 rounded-full bg-sky-100 p-1.5 text-sky-700 dark:bg-sky-900/70 dark:text-sky-200 sm:mt-0"><Sparkles className="h-4 w-4" /></span>
+                            <span className="mt-0.5 rounded-full bg-[#007AFF]/12 p-1.5 text-[#007AFF] dark:bg-[#7C9CC4]/20 dark:text-[#A8C4E6] sm:mt-0"><Sparkles className="h-4 w-4" /></span>
                             <p className="min-w-0 flex-1 text-sm leading-5">
                                 <span className="font-semibold">{t('updates.bannerTitle', { latest: updateStatus.latestVersion })}</span>
-                                <span className="ml-1 text-sky-800/80 dark:text-sky-200/80">{t('updates.bannerCurrent', { current: updateStatus.currentVersion })}</span>
+                                <span className="ml-1 text-muted-foreground">{t('updates.bannerCurrent', { current: updateStatus.currentVersion })}</span>
                             </p>
-                            <a href={updateStatus.releaseUrl || '#'} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-sky-800 transition-colors hover:bg-sky-100 dark:text-sky-200 dark:hover:bg-sky-900/70">
+                            <a href={updateStatus.releaseUrl || '#'} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-[#007AFF] transition-colors hover:bg-[#007AFF]/10 dark:text-[#A8C4E6] dark:hover:bg-[#7C9CC4]/15">
                                 {t('updates.viewRelease')} <ExternalLink className="h-3.5 w-3.5" />
                             </a>
-                            <button type="button" onClick={dismissUpdate} className="shrink-0 rounded-md p-1 text-sky-700/70 transition-colors hover:bg-sky-100 hover:text-sky-900 dark:text-sky-200/70 dark:hover:bg-sky-900/70 dark:hover:text-sky-100" aria-label={t('updates.dismiss')} title={t('updates.dismiss')}>
+                            <button type="button" onClick={dismissUpdate} className="shrink-0 rounded-lg p-1 text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground" aria-label={t('updates.dismiss')} title={t('updates.dismiss')}>
                                 <X className="h-4 w-4" />
                             </button>
                         </div>
                     </div>
                 )}
-                <div className="flex-1 overflow-auto p-4 pb-24 sm:p-8 md:pb-8 scroll-smooth will-change-transform">
+                <div className="flex-1 overflow-auto p-4 pb-24 sm:px-6 sm:py-5 md:pb-8 scroll-smooth will-change-transform">
                     {children}
                 </div>
-                <nav data-testid="bottom-nav" aria-label={t('sidebar.navigation')} className="fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-4 bg-card pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_8px_rgba(58,53,65,0.08)] md:hidden">
+                <nav data-testid="bottom-nav" aria-label={t('sidebar.navigation')} className="mp-glass-nav fixed inset-x-2 bottom-2 z-30 grid h-16 grid-cols-4 rounded-[16px] pb-[env(safe-area-inset-bottom)] md:hidden">
                     {categories.filter(cat => bottomNavIds.includes(cat.id)).map(cat => {
                         const Icon = cat.icon;
                         const active = activeCategory === cat.id;
@@ -319,7 +347,7 @@ export const AppLayout = ({ children, activeCategory, onCategoryChange, storageS
                                 href={cat.href}
                                 aria-current={active ? 'page' : undefined}
                                 onClick={(event) => { event.preventDefault(); handleTabClick(cat.id); }}
-                                className={cn("flex min-w-0 flex-col items-center justify-center gap-1 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", active ? "font-semibold text-primary" : "text-muted-foreground")}
+                                className={cn("flex min-w-0 flex-col items-center justify-center gap-1 text-xs transition-colors duration-[180ms] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", active ? "font-semibold text-primary" : "text-muted-foreground")}
                             >
                                 <Icon className="h-5 w-5" />
                                 <span className="max-w-full truncate px-1">{cat.label}</span>

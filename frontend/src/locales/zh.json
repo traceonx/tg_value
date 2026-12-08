@@ -261,7 +261,11 @@
       "theme": "主题",
       "themeLight": "浅色",
       "themeDark": "深色",
-      "themeSystem": "自动"
+      "themeSystem": "自动",
+      "liquidGlass": "液态玻璃",
+      "liquidGlassDescription": "启用 MoviePilot V3 光学液态玻璃材质与悬浮导航，关闭后切换为纯净扁平模式。",
+      "liquidGlassOn": "已开启液态玻璃（点击关闭）",
+      "liquidGlassOff": "已关闭液态玻璃（点击开启）"
     },
     "account": {
       "title": "账户",

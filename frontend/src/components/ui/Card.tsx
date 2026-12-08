@@ -1,9 +1,9 @@
 import type { ElementType, HTMLAttributes, ReactNode } from 'react';
 import { cn } from '../../lib/utils';
 
-/** White surface with an 8px radius and soft shadow: the base of every panel. */
+/** V3 surface card: 14px radius, 1px hairline border in solid mode, specular Liquid Glass in glass mode. */
 export function Card({ className, as: Tag = 'section', ...props }: HTMLAttributes<HTMLElement> & { as?: ElementType }) {
-    return <Tag className={cn('overflow-hidden rounded-lg bg-card text-card-foreground shadow-card', className)} {...props} />;
+    return <Tag className={cn('overflow-hidden rounded-[14px] mp-glass-card text-card-foreground', className)} {...props} />;
 }
 
 /** Card title row separated from the body by a divider. */

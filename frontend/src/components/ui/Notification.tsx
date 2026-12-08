@@ -60,7 +60,7 @@ export const Notification: React.FC<NotificationProps> = ({
                         aria-live={type === 'error' ? 'assertive' : 'polite'}
                         aria-atomic="true"
                         className={cn(
-                        "flex items-center gap-3 px-6 py-4 rounded-2xl border shadow-2xl backdrop-blur-xl pointer-events-auto w-max max-w-[90vw]",
+                        "mp-glass-popup flex items-center gap-3 px-5 py-3.5 rounded-2xl pointer-events-auto w-max max-w-[90vw]",
                         bgColors[type]
                     )}>
                         <div className="flex-shrink-0">

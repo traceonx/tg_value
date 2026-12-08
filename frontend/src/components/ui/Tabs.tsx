@@ -31,4 +31,4 @@ export function Tabs<T extends string>({ items, value, onChange, label, classNam
 }
 
 /** Shared look for native inputs and selects. */
-export const FIELD_CLASS = 'h-10 min-w-0 rounded-md border border-input bg-card px-3 text-sm text-foreground outline-none transition-colors focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50';
+export const FIELD_CLASS = 'h-10 min-w-0 rounded-[8px] border border-input bg-card/80 px-3 text-sm text-foreground outline-none transition-all duration-[180ms] focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50';

@@ -7,7 +7,7 @@ export const LanguageToggle = ({ compact = false, className }: { compact?: boole
   const { t, i18n } = useTranslation();
   const current = normalizeLocale(i18n.resolvedLanguage || i18n.language);
   return (
-    <label className={cn('inline-flex min-w-0 items-center gap-2 rounded-lg border border-border bg-background px-2 text-muted-foreground', compact ? 'h-9' : 'h-10', className)}>
+    <label className={cn('mp-glass-popup inline-flex min-w-0 items-center gap-2 rounded-xl px-2.5 text-muted-foreground transition-colors duration-[180ms]', compact ? 'h-10' : 'h-10', className)}>
       <Languages className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span className="sr-only">{t('common.language.label')}</span>
       <select

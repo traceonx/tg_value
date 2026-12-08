@@ -261,7 +261,11 @@
       "theme": "Theme",
       "themeLight": "Light",
       "themeDark": "Dark",
-      "themeSystem": "System"
+      "themeSystem": "System",
+      "liquidGlass": "Liquid Glass",
+      "liquidGlassDescription": "Enable MoviePilot V3 optical liquid glass surfaces and floating navigation; turn off for flat solid mode.",
+      "liquidGlassOn": "Liquid Glass on (click to disable)",
+      "liquidGlassOff": "Liquid Glass off (click to enable)"
     },
     "account": {
       "title": "Account",

@@ -630,7 +630,7 @@ export const ChannelSearchPage = ({
 
             {/* Floating batch selection bar */}
             {selectedIds.size > 0 && (
-                <div className="fixed bottom-4 left-1/2 z-30 w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 rounded-2xl border border-primary/40 bg-card/95 px-4 py-3 shadow-xl backdrop-blur">
+                <div className="mp-glass-popup fixed bottom-4 left-1/2 z-30 w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 rounded-2xl border-primary/35 px-4 py-3">
                     <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-2.5 text-xs">
                             <span className="rounded-full bg-primary px-2.5 py-1 font-medium text-primary-foreground">
@@ -659,9 +659,9 @@ export const ChannelSearchPage = ({
 
             {/* Download confirmation modal with auto-generated folder & filename(s) */}
             {draft && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setDraft(null)}>
+                <div className="mp-glass-scrim fixed inset-0 z-50 flex items-center justify-center p-4" onClick={() => setDraft(null)}>
                     <div
-                        className="w-full max-w-lg rounded-2xl border border-border bg-card p-5 shadow-2xl space-y-4"
+                        className="mp-glass-dialog w-full max-w-lg rounded-[20px] p-5 space-y-4"
                         onClick={e => e.stopPropagation()}
                     >
                         <div className="flex items-center justify-between">

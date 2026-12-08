@@ -61,8 +61,8 @@ export function Dialog({
     }, [open]);
     if (!open) return null;
     return createPortal(
-        <div className="fixed inset-0 z-[120] flex items-start justify-center overflow-hidden overscroll-contain bg-black/50 p-4 sm:items-center" role="presentation" onMouseDown={event => { if (closeOnBackdrop && event.target === event.currentTarget) onCloseRef.current(); }}>
-            <div ref={contentRef} role={alert ? 'alertdialog' : 'dialog'} aria-modal="true" aria-labelledby={labelledBy} aria-describedby={describedBy} tabIndex={-1} className={`my-0 max-h-[calc(100dvh-2rem)] min-w-0 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain sm:my-0 ${className}`} onMouseDown={event => event.stopPropagation()}>
+        <div className="mp-glass-scrim fixed inset-0 z-[120] flex items-start justify-center overflow-hidden overscroll-contain p-4 sm:items-center" role="presentation" onMouseDown={event => { if (closeOnBackdrop && event.target === event.currentTarget) onCloseRef.current(); }}>
+            <div ref={contentRef} role={alert ? 'alertdialog' : 'dialog'} aria-modal="true" aria-labelledby={labelledBy} aria-describedby={describedBy} tabIndex={-1} className={`mp-glass-dialog my-0 max-h-[calc(100dvh-2rem)] min-w-0 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-[20px] sm:my-0 ${className}`} onMouseDown={event => event.stopPropagation()}>
                 {children}
             </div>
         </div>,

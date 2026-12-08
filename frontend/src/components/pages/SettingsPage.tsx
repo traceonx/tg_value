@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { motion, AnimatePresence } from "framer-motion";
 import { createPortal } from "react-dom";
-import { HardDrive, ChevronRight, Palette, Globe, Cloud, Server, Database, CheckCircle, Trash2, Network, Shield, ShieldAlert, ShieldCheck, ExternalLink, BookOpen, KeyRound, LogOut, UserX, CircleHelp, XCircle, RefreshCw, Gauge, Copy, X, PackageCheck } from "lucide-react";
+import { HardDrive, ChevronRight, Palette, Globe, Cloud, Server, Database, CheckCircle, Trash2, Network, Shield, ShieldAlert, ShieldCheck, ExternalLink, BookOpen, KeyRound, LogOut, UserX, CircleHelp, XCircle, RefreshCw, Gauge, Copy, X, PackageCheck, Layers } from "lucide-react";
 import { Button } from "../ui/Button";
 import { LanguageToggle } from "../ui/LanguageToggle";
 import { cn } from "../../lib/utils";
@@ -20,6 +20,8 @@ import { AppUpdate } from './AppUpdate';
 import { Card, CardHeader } from '../ui/Card';
 import { underlineTabClass } from '../ui/Tabs';
 import { updateStatusKey } from '../../services/updateStatus';
+import { Switch } from '../ui/Switch';
+import { useTheme } from '../../hooks/useTheme';
 
 interface SettingsPageProps {
     storageStats?: StorageStats | null;
@@ -80,6 +82,25 @@ const SettingsRow = ({ icon: Icon, label, value, action, onClick, description, s
         </div>
     </div>
 );
+
+const LiquidGlassSettingsRow = () => {
+    const { t } = useTranslation();
+    const { glass, setGlass } = useTheme();
+    return (
+        <SettingsRow
+            icon={Layers}
+            label={t("settings.general.liquidGlass")}
+            description={t("settings.general.liquidGlassDescription")}
+            action={
+                <Switch
+                    checked={glass}
+                    onChange={setGlass}
+                    label={t("settings.general.liquidGlass")}
+                />
+            }
+        />
+    );
+};
 
 interface ActionNoticeState {
     title: string;
@@ -1098,13 +1119,14 @@ export const SettingsPage = ({ storageStats, onSignedOut, onOpenTasksForAccount,
             </nav>
 
             {activeSection === 'general' && <>
-            {/* General Section: Language & Theme */}
+            {/* General Section: Language & Appearance */}
             <SettingsSection title={t("settings.general.title")}>
                 <SettingsRow
                     icon={Globe}
                     label={t("settings.general.language")}
                     action={<LanguageToggle />}
                 />
+                <LiquidGlassSettingsRow />
             {/* Theme controls live in the global header so appearance is reachable from every page. */}
             </SettingsSection>
             <SettingsSection title={t('updates.settingsTitle')}>

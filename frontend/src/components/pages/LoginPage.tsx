@@ -115,14 +115,14 @@ export const LoginPage = ({ onLogin, setupRequired = false, telegramPinRequired 
     };
 
     return (
-        <div className="relative min-h-screen flex items-center justify-center bg-background p-4">
+        <div className="relative min-h-screen flex items-center justify-center bg-transparent p-4">
             <div className="absolute right-4 top-4">
                 <LanguageToggle />
             </div>
             <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5 }}
+                transition={{ duration: 0.45 }}
                 className="w-full max-w-md"
             >
                 {/* Logo / Title */}
@@ -144,8 +144,8 @@ export const LoginPage = ({ onLogin, setupRequired = false, telegramPinRequired 
                             className="w-20 h-20 rounded-2xl shadow-card"
                         />
                     </motion.div>
-                    <h1 className="text-2xl font-bold tracking-tight text-foreground">TG Vault</h1>
-                    <p className="text-muted-foreground mt-1">
+                    <h1 className="text-2xl font-semibold tracking-tight text-foreground">TG Vault</h1>
+                    <p className="text-muted-foreground mt-1 text-sm">
                         {setupRequired ? t('login.setupTitle') : (step === 'password' ? t('login.passwordTitle') : t('login.totpTitle'))}
                     </p>
                 </div>
@@ -158,7 +158,7 @@ export const LoginPage = ({ onLogin, setupRequired = false, telegramPinRequired 
                             animate={{ opacity: 1, x: 0 }}
                             exit={{ opacity: 0, x: 20 }}
                             onSubmit={handlePasswordSubmit}
-                            className="bg-card rounded-lg p-6 shadow-card sm:p-8"
+                            className="mp-glass-card rounded-[20px] p-6 sm:p-8"
                         >
                             {/* Error Message */}
                             {error && (
@@ -264,7 +264,7 @@ export const LoginPage = ({ onLogin, setupRequired = false, telegramPinRequired 
                             animate={{ opacity: 1, x: 0 }}
                             exit={{ opacity: 0, x: -20 }}
                             onSubmit={handleTOTPSubmit}
-                            className="bg-card rounded-lg p-6 shadow-card sm:p-8"
+                            className="mp-glass-card rounded-[20px] p-6 sm:p-8"
                         >
                             <button
                                 type="button"

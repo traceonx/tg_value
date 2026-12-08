@@ -159,7 +159,7 @@ export const BulkActionToolbar = ({
                         transition={{ duration: 0.3, ease: "easeInOut" }}
                         className="z-40 w-full"
                     >
-                        <div className="bg-card shadow-lg rounded-lg p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div className="mp-glass-popup rounded-[14px] p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                             <div className="flex items-center gap-3 pl-1">
                                 <div className="bg-primary/10 p-1.5 rounded-lg">
                                     <CheckSquare className="h-4 w-4 text-primary" />
@@ -222,7 +222,7 @@ export const BulkActionToolbar = ({
                                     exit={{ height: 0, opacity: 0 }}
                                     className="mt-2"
                                 >
-                                    <div className="bg-white dark:bg-zinc-900 border border-border shadow-xl rounded-xl p-4 flex flex-col gap-4">
+                                    <div className="mp-glass-card rounded-[14px] p-4 flex flex-col gap-4">
 
                                         {!generatedLink ? (
                                             <div className="flex items-start md:items-center flex-col md:flex-row gap-4">
