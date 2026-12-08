@@ -20815,12 +20815,13 @@ function buildStatus(currentVersion, enabled, state, stale, error) {
 }
 function parseRelease(payload) {
   if (!payload || payload.draft === true || payload.prerelease === true) return null;
-  const version2 = normalizeVersion(payload.tag_name);
+  const tag = String(payload.tag_name || "").trim();
+  const version2 = normalizeVersion(tag) || (tag === "latest" ? normalizeVersion(String(payload.name || "").match(/v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)/)?.[0]) : null);
   const url = typeof payload.html_url === "string" && /^https:\/\/github\.com\//.test(payload.html_url) ? payload.html_url : null;
   if (!version2 || !url) return null;
   return {
     version: version2,
-    tag: String(payload.tag_name),
+    tag,
     name: typeof payload.name === "string" && payload.name.trim() ? payload.name.trim().slice(0, 160) : `TG Vault v${version2}`,
     url,
     publishedAt: typeof payload.published_at === "string" ? payload.published_at : null,

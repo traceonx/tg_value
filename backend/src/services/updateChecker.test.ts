@@ -95,6 +95,28 @@ test('checker uses GitHub ETag, stores successful status and detects a newer sta
     assert.equal(store.state.etag, '"new"');
 });
 
+test('checker parses version from release title for rolling latest tag', async () => {
+    const store = createStore();
+    const checker = createUpdateChecker({
+        currentVersion: '2.4.3',
+        repository: 'traceonx/tg_value',
+        store,
+        now: () => NOW,
+        fetch: async () => jsonResponse({
+            tag_name: 'latest',
+            name: 'TG Vault v2.4.3 (a2c12a9)',
+            draft: false,
+            prerelease: false,
+            html_url: 'https://github.com/traceonx/tg_value/releases/tag/latest',
+            published_at: '2026-12-08T00:00:00.000Z',
+        }),
+    });
+    const status = await checker.checkNow();
+    assert.equal(status.error, null);
+    assert.equal(status.latestVersion, '2.4.3');
+    assert.equal(status.updateAvailable, false);
+});
+
 test('304 and fetch failures preserve the last successful release instead of claiming latest', async () => {
     const store = createStore();
     store.state = { repository: 'example-upstream/project',
