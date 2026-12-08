@@ -8,7 +8,7 @@ import { Button } from '../ui/Button';
 import { Card, CardEmpty } from '../ui/Card';
 import { Chip, TONE_CLASSES, type Tone } from '../ui/Chip';
 import { ProgressBar } from '../ui/ProgressBar';
-import { FIELD_CLASS } from '../ui/Tabs';
+import { Select } from '../ui/Select';
 import { fileApi, type TaskDismissalPreview, type UnifiedTask, type UnifiedTaskSource } from '../../services/api';
 import { isUnauthorizedError } from '../../services/apiActionError';
 import { cn } from '../../lib/utils';
@@ -240,10 +240,22 @@ export const TasksPage = ({ onUnauthorized, onOpenUploads, onShowAllTasks, initi
                 </div>
             </div>
 
-            <div className="rounded-lg bg-card px-4 py-4 shadow-card">
+            <div className="mp-glass-card rounded-[14px] px-4 py-4">
                 <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
-                    <select className={cn(FIELD_CLASS, 'whitespace-normal px-2 sm:w-auto')} value={source} onChange={e => setSource(e.target.value)} aria-label={t('tasks.filters.sourceAria')}>{SOURCE_OPTIONS.map(o => <option key={o.value} value={o.value}>{t(o.labelKey)}</option>)}</select>
-                    <select className={cn(FIELD_CLASS, 'whitespace-normal px-2 sm:w-auto')} value={status} onChange={e => { setStatus(e.target.value); setQuickFilter('all'); }} aria-label={t('tasks.filters.statusAria')}>{STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{t(o.labelKey)}</option>)}</select>
+                    <Select
+                        className="sm:w-44"
+                        value={source}
+                        onValueChange={setSource}
+                        ariaLabel={t('tasks.filters.sourceAria')}
+                        options={SOURCE_OPTIONS.map(o => ({ value: o.value, label: t(o.labelKey) }))}
+                    />
+                    <Select
+                        className="sm:w-44"
+                        value={status}
+                        onValueChange={val => { setStatus(val); setQuickFilter('all'); }}
+                        ariaLabel={t('tasks.filters.statusAria')}
+                        options={STATUS_OPTIONS.map(o => ({ value: o.value, label: t(o.labelKey) }))}
+                    />
                     <div className="col-span-2 flex flex-wrap gap-2 sm:ml-auto">
                         <Button size="sm" variant="outline" className="gap-2" onClick={() => { setSelectionMode(!selectionMode); setSelected([]); }} disabled={!dismissibleTasks.length}><CheckSquare className="h-4 w-4" />{t(selectionMode ? 'tasks.selection.exit' : 'tasks.selection.enter')}</Button>
                         <Button size="sm" variant="outline" className="gap-2 text-destructive" onClick={() => void prepareDismissal({ tasks: dismissibleTasks })} disabled={!dismissibleTasks.length || acting}><Trash2 className="h-4 w-4" />{t('tasks.actions.cleanTerminal')}</Button>

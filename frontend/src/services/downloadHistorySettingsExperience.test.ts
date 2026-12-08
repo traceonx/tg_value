@@ -10,8 +10,8 @@ test('Web exposes an immediate download history policy with errors-only as the r
     assert.match(settings, /settings\.cards\.maintenance\.history\.title/);
     assert.match(settings, /settings\.cards\.maintenance\.history\.errorsOnly/);
     assert.match(settings, /settings\.cards\.maintenance\.history\.all/);
-    assert.match(settings, /value="errors_only"/);
-    assert.match(settings, /value="all"/);
+    assert.match(settings, /value:\s*'errors_only'/);
+    assert.match(settings, /value:\s*'all'/);
     assert.match(settings, /settings\.cards\.maintenance\.history\.description/);
     assert.match(settings, /stackActionOnMobile/);
     assert.match(settings, /w-full sm:w-auto/);

@@ -20,6 +20,7 @@ import { AppUpdate } from './AppUpdate';
 import { Card, CardHeader } from '../ui/Card';
 import { underlineTabClass } from '../ui/Tabs';
 import { Switch } from '../ui/Switch';
+import { Select } from '../ui/Select';
 import { useTheme } from '../../hooks/useTheme';
 
 interface SettingsPageProps {
@@ -1293,24 +1294,43 @@ export const SettingsPage = ({ storageStats, onSignedOut, onOpenTasksForAccount,
             <SettingsSection title={t('settings.maintenance.advancedTasks')}>
                 {advancedTasks ? <div className="divide-y divide-border/50">
                     <SettingsRow icon={Gauge} label={t('settings.cards.maintenance.chunkConcurrency.title')} description={t('settings.cards.maintenance.chunkConcurrency.description')} action={
-                        <select className="h-10 rounded-lg border border-border bg-background px-3" value={advancedTasks.telegramDownloadWorkers} onChange={event => void updateAdvancedTask({ telegramDownloadWorkers: Number(event.target.value) })}>
-                            {[4, 8, 12, 16].map(value => <option key={value} value={value}>{value}</option>)}
-                        </select>
+                        <Select
+                            className="w-24"
+                            ariaLabel={t('settings.cards.maintenance.chunkConcurrency.title')}
+                            value={String(advancedTasks.telegramDownloadWorkers)}
+                            onValueChange={val => void updateAdvancedTask({ telegramDownloadWorkers: Number(val) })}
+                            options={[4, 8, 12, 16].map(value => ({ value: String(value), label: String(value) }))}
+                        />
                     } />
                     <SettingsRow icon={Gauge} label={t('settings.cards.maintenance.fileConcurrency.title')} description={t('settings.cards.maintenance.fileConcurrency.description')} action={
-                        <select className="h-10 rounded-lg border border-border bg-background px-3" value={advancedTasks.telegramFileConcurrency} onChange={event => void updateAdvancedTask({ telegramFileConcurrency: Number(event.target.value) })}>
-                            {[1, 2, 3, 4].map(value => <option key={value} value={value}>{value}</option>)}
-                        </select>
+                        <Select
+                            className="w-24"
+                            ariaLabel={t('settings.cards.maintenance.fileConcurrency.title')}
+                            value={String(advancedTasks.telegramFileConcurrency)}
+                            onValueChange={val => void updateAdvancedTask({ telegramFileConcurrency: Number(val) })}
+                            options={[1, 2, 3, 4].map(value => ({ value: String(value), label: String(value) }))}
+                        />
                     } />
                     <SettingsRow icon={Gauge} label={t('settings.cards.maintenance.progressInterval.title')} description={t('settings.cards.maintenance.progressInterval.description')} action={
-                        <select aria-label={t('settings.cards.maintenance.progressInterval.title')} className="h-10 rounded-lg border border-border bg-background px-3" value={advancedTasks.telegramProgressIntervalSeconds} onChange={event => void updateAdvancedTask({ telegramProgressIntervalSeconds: Number(event.target.value) })}>
-                            {[3, 5, 10, 15, 30, 60].map(value => <option key={value} value={value}>{t('settings.cards.maintenance.progressInterval.seconds', { count: value })}</option>)}
-                        </select>
+                        <Select
+                            className="w-32"
+                            ariaLabel={t('settings.cards.maintenance.progressInterval.title')}
+                            value={String(advancedTasks.telegramProgressIntervalSeconds)}
+                            onValueChange={val => void updateAdvancedTask({ telegramProgressIntervalSeconds: Number(val) })}
+                            options={[3, 5, 10, 15, 30, 60].map(value => ({ value: String(value), label: t('settings.cards.maintenance.progressInterval.seconds', { count: value }) }))}
+                        />
                     } />
                     <SettingsRow icon={Copy} label={t('settings.cards.maintenance.duplicateMode.title')} description={t('settings.cards.maintenance.duplicateMode.description')} action={
-                        <select className="h-10 rounded-lg border border-border bg-background px-3" value={advancedTasks.duplicateMode} onChange={event => void updateAdvancedTask({ duplicateMode: event.target.value as 'copy' | 'skip' })}>
-                            <option value="copy">{t('settings.cards.maintenance.duplicateMode.copy')}</option><option value="skip">{t('settings.cards.maintenance.duplicateMode.skip')}</option>
-                        </select>
+                        <Select
+                            className="w-36"
+                            ariaLabel={t('settings.cards.maintenance.duplicateMode.title')}
+                            value={advancedTasks.duplicateMode}
+                            onValueChange={val => void updateAdvancedTask({ duplicateMode: val as 'copy' | 'skip' })}
+                            options={[
+                                { value: 'copy', label: t('settings.cards.maintenance.duplicateMode.copy') },
+                                { value: 'skip', label: t('settings.cards.maintenance.duplicateMode.skip') },
+                            ]}
+                        />
                     } />
                     <SettingsRow icon={Copy} label={t('settings.cards.maintenance.skipPhotos.title')} description={t('settings.cards.maintenance.skipPhotos.description')} action={
                         <Button size="sm" variant={advancedTasks.skipTelegramPhotosInBatch ? 'default' : 'outline'} onClick={() => void updateAdvancedTask({ skipTelegramPhotosInBatch: !advancedTasks.skipTelegramPhotosInBatch })}>
@@ -1332,15 +1352,16 @@ export const SettingsPage = ({ storageStats, onSignedOut, onOpenTasksForAccount,
                     description={t('settings.cards.maintenance.history.description')}
                     stackActionOnMobile
                     action={advancedTasks ? (
-                        <select
+                        <Select
                             value={advancedTasks.telegramDownloadHistoryPolicy}
-                            onChange={(event) => void updateAdvancedTask({ telegramDownloadHistoryPolicy: event.target.value as AdvancedTaskSettings['telegramDownloadHistoryPolicy'] }).catch((error: any) => showNotice(errorMessage(error) || t('settings.cards.maintenance.history.updateFailed'), t('settings.remaining.copy.139')))}
-                            className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:w-auto sm:min-w-48"
-                            aria-label={t('settings.cards.maintenance.history.policyLabel')}
-                        >
-                            <option value="errors_only">{t('settings.cards.maintenance.history.errorsOnly')}</option>
-                            <option value="all">{t('settings.cards.maintenance.history.all')}</option>
-                        </select>
+                            onValueChange={(val) => void updateAdvancedTask({ telegramDownloadHistoryPolicy: val as AdvancedTaskSettings['telegramDownloadHistoryPolicy'] }).catch((error: any) => showNotice(errorMessage(error) || t('settings.cards.maintenance.history.updateFailed'), t('settings.remaining.copy.139')))}
+                            className="w-full sm:w-56"
+                            ariaLabel={t('settings.cards.maintenance.history.policyLabel')}
+                            options={[
+                                { value: 'errors_only', label: t('settings.cards.maintenance.history.errorsOnly') },
+                                { value: 'all', label: t('settings.cards.maintenance.history.all') },
+                            ]}
+                        />
                     ) : <span className="text-sm text-muted-foreground">{t('settings.cards.maintenance.loading')}</span>}
                 />
                 <SettingsRow
@@ -1350,14 +1371,14 @@ export const SettingsPage = ({ storageStats, onSignedOut, onOpenTasksForAccount,
                     stackActionOnMobile
                     action={
                         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center sm:justify-end">
-                            <select
-                                value={cleanupRetentionDays}
-                                onChange={(e) => setCleanupRetentionDays(Number(e.target.value))}
-                                className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none"
+                            <Select
+                                value={String(cleanupRetentionDays)}
+                                onValueChange={(val) => setCleanupRetentionDays(Number(val))}
+                                className="w-full sm:w-36"
                                 disabled={isCleaningDownloadItems}
-                            >
-                                {[1, 7, 30, 90].map(days => <option key={days} value={days}>{t('settings.cards.maintenance.cleanupHistory.keepDays', { count: days })}</option>)}
-                            </select>
+                                ariaLabel={t('settings.cards.maintenance.cleanupHistory.title')}
+                                options={[1, 7, 30, 90].map(days => ({ value: String(days), label: t('settings.cards.maintenance.cleanupHistory.keepDays', { count: days }) }))}
+                            />
                             <Button
                                 size="sm"
                                 variant="outline"
