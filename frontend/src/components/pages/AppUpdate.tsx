@@ -6,6 +6,7 @@ import { Chip, type Tone } from '../ui/Chip';
 import { Dialog } from '../ui/Dialog';
 import { IndeterminateSpinner } from '../ui/IndeterminateSpinner';
 import { Switch } from '../ui/Switch';
+import { Select } from '../ui/Select';
 import { FIELD_CLASS } from '../ui/Tabs';
 import { systemClient, type AppUpdateStatus } from '../../services/clients/systemClient';
 
@@ -267,19 +268,17 @@ export function AppUpdate() {
                             <p className="mt-0.5 text-xs text-muted-foreground">{t('updates.app.autoCheckDescription')}</p>
                         </div>
                         <div className="flex items-center gap-3 shrink-0">
-                            <select
-                                aria-label={t('updates.app.intervalLabel')}
-                                value={status.config.checkIntervalHours}
+                            <Select
+                                ariaLabel={t('updates.app.intervalLabel')}
+                                value={String(status.config.checkIntervalHours)}
                                 disabled={busyAction === 'config'}
-                                onChange={event => void handleConfigChange({ checkIntervalHours: Number(event.target.value) })}
-                                className={FIELD_CLASS}
-                            >
-                                {INTERVAL_HOURS.map(hours => (
-                                    <option key={hours} value={hours}>
-                                        {t('updates.app.intervalHours', { count: hours })}
-                                    </option>
-                                ))}
-                            </select>
+                                onValueChange={val => void handleConfigChange({ checkIntervalHours: Number(val) })}
+                                options={INTERVAL_HOURS.map(hours => ({
+                                    value: String(hours),
+                                    label: t('updates.app.intervalHours', { count: hours }),
+                                }))}
+                                className="w-32"
+                            />
                             <Switch
                                 checked={status.config.autoCheckEnabled}
                                 disabled={busyAction === 'config'}

@@ -6,6 +6,7 @@ import { cn } from "../../lib/utils";
 import { useTranslation } from "react-i18next";
 import { StorageWidget } from "../ui/StorageWidget";
 import { LanguageToggle } from "../ui/LanguageToggle";
+import { Tooltip, TooltipProvider } from "../ui/Tooltip";
 import fileApi, { type StorageStats, type UpdateStatus } from "../../services/api";
 import { useTheme } from "../../hooks/useTheme";
 
@@ -23,20 +24,20 @@ const HeaderThemeSwitch = () => {
                 const Icon = option.icon;
                 const selected = theme === option.value;
                 return (
-                    <button
-                        key={option.value}
-                        type="button"
-                        className={cn(
-                            "flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-all duration-[180ms] hover:bg-primary/[0.08] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                            selected && "bg-primary/15 text-primary shadow-sm dark:bg-primary/25 dark:text-primary-foreground",
-                        )}
-                        onClick={() => setTheme(option.value)}
-                        aria-label={option.label}
-                        title={option.label}
-                        aria-pressed={selected}
-                    >
-                        <Icon className="h-4 w-4" />
-                    </button>
+                    <Tooltip key={option.value} content={option.label}>
+                        <button
+                            type="button"
+                            className={cn(
+                                "flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-all duration-[180ms] hover:bg-primary/[0.08] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                                selected && "bg-primary/15 text-primary shadow-sm dark:bg-primary/25 dark:text-primary-foreground",
+                            )}
+                            onClick={() => setTheme(option.value)}
+                            aria-label={option.label}
+                            aria-pressed={selected}
+                        >
+                            <Icon className="h-4 w-4" />
+                        </button>
+                    </Tooltip>
                 );
             })}
         </div>
@@ -48,22 +49,23 @@ const HeaderGlassToggle = () => {
     const { t } = useTranslation();
     const label = glass ? t('settings.general.liquidGlassOn') : t('settings.general.liquidGlassOff');
     return (
-        <button
-            type="button"
-            data-testid="header-glass-toggle"
-            onClick={() => setGlass(!glass)}
-            aria-label={label}
-            title={label}
-            aria-pressed={glass}
-            className={cn(
-                "mp-glass-popup flex h-10 w-10 items-center justify-center rounded-xl transition-all duration-[180ms] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                glass
-                    ? "text-primary ring-1 ring-primary/30"
-                    : "text-muted-foreground hover:text-foreground",
-            )}
-        >
-            <Layers className="h-4 w-4" />
-        </button>
+        <Tooltip content={label}>
+            <button
+                type="button"
+                data-testid="header-glass-toggle"
+                onClick={() => setGlass(!glass)}
+                aria-label={label}
+                aria-pressed={glass}
+                className={cn(
+                    "mp-glass-popup flex h-10 w-10 items-center justify-center rounded-xl transition-all duration-[180ms] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                    glass
+                        ? "text-primary ring-1 ring-primary/30"
+                        : "text-muted-foreground hover:text-foreground",
+                )}
+            >
+                <Layers className="h-4 w-4" />
+            </button>
+        </Tooltip>
     );
 };
 
@@ -224,6 +226,7 @@ export const AppLayout = ({ children, activeCategory, onCategoryChange, storageS
     };
 
     return (
+        <TooltipProvider delayDuration={250}>
         <div className="flex h-screen w-full overflow-hidden bg-transparent font-sans">
             {/* Sidebar - Desktop (MoviePilot V3 Floating Inset Navigation: 8px inset, 16px radius) */}
             <motion.aside
@@ -357,5 +360,6 @@ export const AppLayout = ({ children, activeCategory, onCategoryChange, storageS
                 </nav>
             </main>
         </div>
+        </TooltipProvider>
     );
 };

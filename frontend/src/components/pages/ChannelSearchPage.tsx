@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
+import { Select } from "../ui/Select";
 import { cn } from "../../lib/utils";
 import fileApi from "../../services/api";
 import { formatBytes } from "../../services/formatBytes";
@@ -392,21 +393,19 @@ export const ChannelSearchPage = ({
                         )}
                     </div>
                     {accounts.length > 0 && (
-                        <select
+                        <Select
                             value={selectedAccountId}
-                            onChange={e => setSelectedAccountId(e.target.value)}
-                            aria-label={t("channelSearch.accountAria")}
-                            className="h-10 rounded-full border border-border bg-background px-3.5 text-xs text-foreground focus:border-primary focus:outline-none"
-                        >
-                            <option value="all">
-                                {t("channelSearch.allAccounts", { count: accounts.length })}
-                            </option>
-                            {accounts.map(account => (
-                                <option key={account.id} value={account.id}>
-                                    {account.label}{account.cooldownSeconds > 0 ? t("channelSearch.accountCooldown", { seconds: account.cooldownSeconds }) : ""}
-                                </option>
-                            ))}
-                        </select>
+                            onValueChange={setSelectedAccountId}
+                            ariaLabel={t("channelSearch.accountAria")}
+                            className="h-10 rounded-full px-3.5 text-xs sm:w-44"
+                            options={[
+                                { value: "all", label: t("channelSearch.allAccounts", { count: accounts.length }) },
+                                ...accounts.map(account => ({
+                                    value: account.id,
+                                    label: `${account.label}${account.cooldownSeconds > 0 ? t("channelSearch.accountCooldown", { seconds: account.cooldownSeconds }) : ""}`,
+                                })),
+                            ]}
+                        />
                     )}
                     <Button type="submit" disabled={loading || !query.trim()} className="h-10 rounded-full px-5 shrink-0">
                         {loading ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Search className="mr-1.5 h-4 w-4" />}
