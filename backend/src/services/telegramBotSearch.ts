@@ -149,7 +149,7 @@ export function getBotSearchPageItems(session: BotSearchSession): TelegramChanne
 export function buildBotSearchPageView(
     session: BotSearchSession,
     locale: TelegramLocale = DEFAULT_LOCALE,
-): { message: string; buttons: Api.ReplyInlineMarkup } {
+): { message: string; buttons?: Api.ReplyInlineMarkup } {
     const isEn = locale === 'en';
     const totalPages = Math.max(1, Math.ceil(session.items.length / BOT_SEARCH_PAGE_SIZE));
     const page = Math.max(0, Math.min(session.page, totalPages - 1));
@@ -226,6 +226,6 @@ export function buildBotSearchPageView(
 
     return {
         message: lines.join('\n'),
-        buttons: new Api.ReplyInlineMarkup({ rows }),
+        buttons: rows.length > 0 ? new Api.ReplyInlineMarkup({ rows }) : undefined,
     };
 }

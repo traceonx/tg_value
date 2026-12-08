@@ -49,6 +49,7 @@ test('bot search sessions isolate scopes, paginate 5 per page, and mark queued b
     assert.match(view.message, /频道视频搜索：「航拍」/);
     assert.match(view.message, /保存目录：4K素材/);
     assert.match(view.message, /video_1\.mp4 \(10\.0 MB · 02:05\)/);
+    assert.ok(view.buttons);
     assert.equal(view.buttons.rows.length, 3);
     assert.equal((view.buttons.rows[0].buttons[0] as any).text, '✅ 1');
     assert.equal((view.buttons.rows[0].buttons[1] as any).text, '⬇ 2');
@@ -62,6 +63,19 @@ test('bot search sessions isolate scopes, paginate 5 per page, and mark queued b
     const added = store.appendPage(session, [makeItem(6), makeItem(7)], {}, false, []);
     assert.equal(added, 1);
     assert.equal(session.items.length, 7);
+
+    // Empty results must not emit an empty ReplyInlineMarkup (Telegram rejects it with REPLY_MARKUP_INVALID)
+    const emptySession = store.create({
+        scope: 'chat:1',
+        query: '不存在的视频',
+        folder: '4K素材',
+        items: [],
+        nextCursors: {},
+        hasMore: false,
+        warnings: [],
+    });
+    const emptyView = buildBotSearchPageView(emptySession);
+    assert.equal(emptyView.buttons, undefined);
 
     // Expires after 15 minutes
     now += 15 * 60_000;

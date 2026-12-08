@@ -8741,7 +8741,7 @@ function buildBotSearchPageView(session, locale = DEFAULT_LOCALE) {
   }
   return {
     message: lines.join("\n"),
-    buttons: new Api6.ReplyInlineMarkup({ rows })
+    buttons: rows.length > 0 ? new Api6.ReplyInlineMarkup({ rows }) : void 0
   };
 }
 
