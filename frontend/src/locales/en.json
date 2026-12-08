@@ -195,7 +195,7 @@
     "noUpdate": "No new version found",
     "checkFailed": "Check failed. Try again.",
     "app": {
-      "title": "In-app self-update (MoviePilot V3 style)",
+      "title": "In-app self-update",
       "loading": "Loading update status…",
       "unsupported": "In-app self-update is not enabled in this environment (automatically supported in the single-container NAS image without Docker Socket).",
       "upToDate": "Current version v{{version}}{{rev}} is up to date.",
@@ -263,7 +263,7 @@
       "themeDark": "Dark",
       "themeSystem": "System",
       "liquidGlass": "Liquid Glass",
-      "liquidGlassDescription": "Enable MoviePilot V3 optical liquid glass surfaces and floating navigation; turn off for flat solid mode.",
+      "liquidGlassDescription": "Enable optical liquid glass surfaces and floating navigation; turn off for flat solid mode.",
       "liquidGlassOn": "Liquid Glass on (click to disable)",
       "liquidGlassOff": "Liquid Glass off (click to enable)"
     },

@@ -195,7 +195,7 @@
     "noUpdate": "未发现新版本",
     "checkFailed": "检查失败，请重试",
     "app": {
-      "title": "应用内自升级（MoviePilot V3 模式）",
+      "title": "应用内自升级",
       "loading": "正在读取更新状态…",
       "unsupported": "当前运行环境未启用容器内自升级（单容器 NAS 镜像自动支持，无需挂载 Docker Socket）。",
       "upToDate": "当前版本 v{{version}}{{rev}} 已是最新，无需下载更新。",
@@ -263,7 +263,7 @@
       "themeDark": "深色",
       "themeSystem": "自动",
       "liquidGlass": "液态玻璃",
-      "liquidGlassDescription": "启用 MoviePilot V3 光学液态玻璃材质与悬浮导航，关闭后切换为纯净扁平模式。",
+      "liquidGlassDescription": "启用光学液态玻璃材质与悬浮导航，关闭后切换为纯净扁平模式。",
       "liquidGlassOn": "已开启液态玻璃（点击关闭）",
       "liquidGlassOff": "已关闭液态玻璃（点击开启）"
     },
