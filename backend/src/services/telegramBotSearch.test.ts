@@ -3,7 +3,9 @@ import test from 'node:test';
 import {
     TelegramBotSearchSessions,
     buildBotSearchPageView,
+    buildBotSearchShortcutKeyboard,
     getBotSearchPageItems,
+    isBotSearchShortcutText,
 } from './telegramBotSearch.js';
 import type { TelegramChannelVideoSearchItem } from './telegramGlobalSearch.js';
 
@@ -76,6 +78,19 @@ test('bot search sessions isolate scopes, paginate 5 per page, and mark queued b
     });
     const emptyView = buildBotSearchPageView(emptySession);
     assert.equal(emptyView.buttons, undefined);
+
+    // Persistent search shortcut button & pending query flow
+    assert.equal(isBotSearchShortcutText('🔎 频道搜索'), true);
+    assert.equal(isBotSearchShortcutText('🔎 Channel search'), true);
+    assert.equal(isBotSearchShortcutText('普通消息'), false);
+    const shortcutKb = buildBotSearchShortcutKeyboard('zh-CN');
+    assert.equal(shortcutKb.resize, true);
+    assert.equal(shortcutKb.persistent, true);
+    assert.equal((shortcutKb.rows[0].buttons[0] as any).text, '🔎 频道搜索');
+
+    store.setPendingSearchQuery('chat:1');
+    assert.equal(store.consumePendingSearchQuery('chat:1'), true);
+    assert.equal(store.consumePendingSearchQuery('chat:1'), false);
 
     // Expires after 15 minutes
     now += 15 * 60_000;

@@ -8575,7 +8575,29 @@ async function searchTelegramChannelVideos(request) {
 import { randomUUID as randomUUID3 } from "node:crypto";
 import { Api as Api6 } from "telegram";
 var BOT_SEARCH_PAGE_SIZE = 5;
+var BOT_SEARCH_SHORTCUT_ZH = "\u{1F50E} \u9891\u9053\u641C\u7D22";
+var BOT_SEARCH_SHORTCUT_EN = "\u{1F50E} Channel search";
 var SESSION_TTL_MS = 15 * 6e4;
+var SEARCH_PROMPT_TTL_MS = 5 * 6e4;
+function isBotSearchShortcutText(text) {
+  const trimmed = text.trim();
+  return trimmed === BOT_SEARCH_SHORTCUT_ZH || trimmed === BOT_SEARCH_SHORTCUT_EN;
+}
+function buildBotSearchShortcutKeyboard(locale = DEFAULT_LOCALE) {
+  return new Api6.ReplyKeyboardMarkup({
+    resize: true,
+    persistent: true,
+    rows: [
+      new Api6.KeyboardButtonRow({
+        buttons: [
+          new Api6.KeyboardButton({
+            text: locale === "en" ? BOT_SEARCH_SHORTCUT_EN : BOT_SEARCH_SHORTCUT_ZH
+          })
+        ]
+      })
+    ]
+  });
+}
 var TelegramBotSearchSessions = class {
   constructor(now = Date.now) {
     this.now = now;
@@ -8583,6 +8605,7 @@ var TelegramBotSearchSessions = class {
   now;
   sessions = /* @__PURE__ */ new Map();
   pendingFolderInputs = /* @__PURE__ */ new Map();
+  pendingSearchQueries = /* @__PURE__ */ new Map();
   prune(now) {
     for (const [token, session] of this.sessions) {
       if (session.expiresAt <= now) this.sessions.delete(token);
@@ -8592,6 +8615,26 @@ var TelegramBotSearchSessions = class {
         this.pendingFolderInputs.delete(scope);
       }
     }
+    for (const [scope, expiresAt] of this.pendingSearchQueries) {
+      if (expiresAt <= now) this.pendingSearchQueries.delete(scope);
+    }
+  }
+  setPendingSearchQuery(scope) {
+    const now = this.now();
+    this.prune(now);
+    this.pendingFolderInputs.delete(scope);
+    this.pendingSearchQueries.set(scope, now + SEARCH_PROMPT_TTL_MS);
+  }
+  consumePendingSearchQuery(scope) {
+    const now = this.now();
+    this.prune(now);
+    const expiresAt = this.pendingSearchQueries.get(scope);
+    if (!expiresAt || expiresAt <= now) return false;
+    this.pendingSearchQueries.delete(scope);
+    return true;
+  }
+  clearPendingSearchQuery(scope) {
+    this.pendingSearchQueries.delete(scope);
   }
   create(input) {
     const now = this.now();
@@ -21760,14 +21803,37 @@ var client = null;
 var linkFolderChoices = new TelegramLinkFolderChoices();
 var commentVideoChoices = new CommentVideoChoices();
 var botSearchSessions = new TelegramBotSearchSessions();
+async function promptGlobalChannelSearch(message, senderId, locale) {
+  const scope = `${messageChatKey(message, senderId)}:${senderId}`;
+  botSearchSessions.setPendingSearchQuery(scope);
+  const isEn = locale === "en";
+  await message.reply({
+    message: isEn ? '\u{1F50E} Send a keyword to search videos across all joined channels (e.g. 4K drone), or send "cancel".' : "\u{1F50E} \u8BF7\u76F4\u63A5\u53D1\u9001\u8981\u641C\u7D22\u7684\u89C6\u9891\u5173\u952E\u8BCD\uFF08\u4F8B\u5982\uFF1A4K \u822A\u62CD\uFF09\uFF0C\u53D1\u9001\u201C\u53D6\u6D88\u201D\u9000\u51FA\u3002",
+    parseMode: false,
+    buttons: buildBotSearchShortcutKeyboard(locale)
+  });
+}
+async function applyPendingBotSearchQueryInput(message, senderId, text) {
+  const scope = `${messageChatKey(message, senderId)}:${senderId}`;
+  if (!botSearchSessions.consumePendingSearchQuery(scope)) return false;
+  const locale = await getTelegramUserLocaleOrDefault(senderId);
+  const isEn = locale === "en";
+  if (isCancelInput(text)) {
+    await message.reply({
+      message: isEn ? "Search cancelled." : "\u5DF2\u53D6\u6D88\u641C\u7D22\u3002",
+      parseMode: false,
+      buttons: buildBotSearchShortcutKeyboard(locale)
+    });
+    return true;
+  }
+  await handleGlobalChannelSearch(message, senderId, text, locale);
+  return true;
+}
 async function handleGlobalChannelSearch(message, senderId, rawQuery, locale) {
   const query2 = rawQuery.trim();
   const isEn = locale === "en";
   if (!query2) {
-    await message.reply({
-      message: isEn ? "\u{1F50E} Usage: /search <keyword>\nSearches videos across all channels joined by your enabled Telegram accounts." : "\u{1F50E} \u7528\u6CD5\uFF1A/search <\u5173\u952E\u8BCD>\n\u793A\u4F8B\uFF1A/search 4K \u822A\u62CD\n\u5C06\u5728\u6240\u6709\u5DF2\u542F\u7528\u8D26\u53F7\u52A0\u5165\u7684\u9891\u9053\u4E2D\u641C\u7D22\u89C6\u9891\uFF0C\u652F\u6301\u4E00\u952E\u4E0B\u8F7D\u3001\u7FFB\u9875\u548C\u4FEE\u6539\u4FDD\u5B58\u76EE\u5F55\u3002",
-      parseMode: false
-    });
+    await promptGlobalChannelSearch(message, senderId, locale);
     return;
   }
   const searchingMsg = await message.reply({
@@ -23332,6 +23398,12 @@ async function initTelegramBot(credentialsOverride) {
               message: buildStartPrompt(savedLocale),
               buttons: generatePasswordKeyboard(0, savedLocale)
             });
+          } else {
+            await message.reply({
+              message: savedLocale === "en" ? '\u{1F50E} Tap "\u{1F50E} Channel search" below anytime to search videos across your channels.' : "\u{1F50E} \u53EF\u968F\u65F6\u70B9\u51FB\u4E0B\u65B9\u300C\u{1F50E} \u9891\u9053\u641C\u7D22\u300D\u6309\u94AE\u76F4\u63A5\u8F93\u5165\u5173\u952E\u8BCD\u641C\u89C6\u9891\u3002",
+              parseMode: false,
+              buttons: buildBotSearchShortcutKeyboard(savedLocale)
+            });
           }
           return;
         }
@@ -23476,6 +23548,15 @@ ${t(locale, "bot.link.renameHelp")}`, parseMode: false });
           return;
         }
         if (!text.startsWith("/")) {
+          if (isBotSearchShortcutText(text)) {
+            if (!await isAuthenticatedAsync(senderId)) {
+              await message.reply({ message: MSG.AUTH_REQUIRED });
+              return;
+            }
+            await promptGlobalChannelSearch(message, senderId, await getTelegramUserLocaleOrDefault(senderId));
+            return;
+          }
+          if (await applyPendingBotSearchQueryInput(message, senderId, text)) return;
           if (await applyPendingBotSearchFolderInput(message, senderId, text)) return;
           try {
             if (await applyPendingTelegramFileMutation(message, senderId, text)) return;

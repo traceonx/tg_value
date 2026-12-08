@@ -7,7 +7,14 @@ import { selectTelegramDownloadAccount, stopTelegramAccountForError } from './te
 import type { TelegramMessageLink } from './telegramMessageLink.js';
 import { TelegramLinkFolderChoices, runTelegramLinkFolderChoice } from './telegramLinkFolderChoice.js';
 import { searchTelegramChannelVideos } from './telegramGlobalSearch.js';
-import { BOT_SEARCH_PAGE_SIZE, TelegramBotSearchSessions, buildBotSearchPageView, getBotSearchPageItems } from './telegramBotSearch.js';
+import {
+    BOT_SEARCH_PAGE_SIZE,
+    TelegramBotSearchSessions,
+    buildBotSearchPageView,
+    buildBotSearchShortcutKeyboard,
+    getBotSearchPageItems,
+    isBotSearchShortcutText,
+} from './telegramBotSearch.js';
 import { createChannelSearchDownloadJob } from './telegramChannelJobs.js';
 import { joinFolderPath, normalizeFolderPath } from '../utils/folderPath.js';
 import { handleTelegramFolderCallback } from './telegramCommands.js';
@@ -358,16 +365,41 @@ const linkFolderChoices = new TelegramLinkFolderChoices<Api.Message>();
 const commentVideoChoices = new CommentVideoChoices<{ message: Api.Message; link: TelegramMessageLink }>();
 const botSearchSessions = new TelegramBotSearchSessions();
 
+async function promptGlobalChannelSearch(message: Api.Message, senderId: number, locale: TelegramLocale) {
+    const scope = `${messageChatKey(message, senderId)}:${senderId}`;
+    botSearchSessions.setPendingSearchQuery(scope);
+    const isEn = locale === 'en';
+    await message.reply({
+        message: isEn
+            ? '🔎 Send a keyword to search videos across all joined channels (e.g. 4K drone), or send "cancel".'
+            : '🔎 请直接发送要搜索的视频关键词（例如：4K 航拍），发送“取消”退出。',
+        parseMode: false,
+        buttons: buildBotSearchShortcutKeyboard(locale),
+    });
+}
+
+async function applyPendingBotSearchQueryInput(message: Api.Message, senderId: number, text: string): Promise<boolean> {
+    const scope = `${messageChatKey(message, senderId)}:${senderId}`;
+    if (!botSearchSessions.consumePendingSearchQuery(scope)) return false;
+    const locale = await getTelegramUserLocaleOrDefault(senderId);
+    const isEn = locale === 'en';
+    if (isCancelInput(text)) {
+        await message.reply({
+            message: isEn ? 'Search cancelled.' : '已取消搜索。',
+            parseMode: false,
+            buttons: buildBotSearchShortcutKeyboard(locale),
+        });
+        return true;
+    }
+    await handleGlobalChannelSearch(message, senderId, text, locale);
+    return true;
+}
+
 async function handleGlobalChannelSearch(message: Api.Message, senderId: number, rawQuery: string, locale: TelegramLocale) {
     const query = rawQuery.trim();
     const isEn = locale === 'en';
     if (!query) {
-        await message.reply({
-            message: isEn
-                ? '🔎 Usage: /search <keyword>\nSearches videos across all channels joined by your enabled Telegram accounts.'
-                : '🔎 用法：/search <关键词>\n示例：/search 4K 航拍\n将在所有已启用账号加入的频道中搜索视频，支持一键下载、翻页和修改保存目录。',
-            parseMode: false,
-        });
+        await promptGlobalChannelSearch(message, senderId, locale);
         return;
     }
     const searchingMsg = await message.reply({
@@ -2161,6 +2193,14 @@ export async function initTelegramBot(credentialsOverride?: TelegramBotCredentia
                             message: buildStartPrompt(savedLocale),
                             buttons: generatePasswordKeyboard(0, savedLocale),
                         });
+                    } else {
+                        await message.reply({
+                            message: savedLocale === 'en'
+                                ? '🔎 Tap "🔎 Channel search" below anytime to search videos across your channels.'
+                                : '🔎 可随时点击下方「🔎 频道搜索」按钮直接输入关键词搜视频。',
+                            parseMode: false,
+                            buttons: buildBotSearchShortcutKeyboard(savedLocale),
+                        });
                     }
                     return;
                 }
@@ -2316,6 +2356,15 @@ export async function initTelegramBot(credentialsOverride?: TelegramBotCredentia
 
                 if (!text.startsWith('/')) {
 
+                    if (isBotSearchShortcutText(text)) {
+                        if (!(await isAuthenticatedAsync(senderId))) {
+                            await message.reply({ message: MSG.AUTH_REQUIRED });
+                            return;
+                        }
+                        await promptGlobalChannelSearch(message, senderId, await getTelegramUserLocaleOrDefault(senderId));
+                        return;
+                    }
+                    if (await applyPendingBotSearchQueryInput(message, senderId, text)) return;
                     if (await applyPendingBotSearchFolderInput(message, senderId, text)) return;
                     try {
                         if (await applyPendingTelegramFileMutation(message, senderId, text)) return;

@@ -8,7 +8,31 @@ import type {
 } from './telegramGlobalSearch.js';
 
 export const BOT_SEARCH_PAGE_SIZE = 5;
+export const BOT_SEARCH_SHORTCUT_ZH = '🔎 频道搜索';
+export const BOT_SEARCH_SHORTCUT_EN = '🔎 Channel search';
 const SESSION_TTL_MS = 15 * 60_000;
+const SEARCH_PROMPT_TTL_MS = 5 * 60_000;
+
+export function isBotSearchShortcutText(text: string): boolean {
+    const trimmed = text.trim();
+    return trimmed === BOT_SEARCH_SHORTCUT_ZH || trimmed === BOT_SEARCH_SHORTCUT_EN;
+}
+
+export function buildBotSearchShortcutKeyboard(locale: TelegramLocale = DEFAULT_LOCALE): Api.ReplyKeyboardMarkup {
+    return new Api.ReplyKeyboardMarkup({
+        resize: true,
+        persistent: true,
+        rows: [
+            new Api.KeyboardButtonRow({
+                buttons: [
+                    new Api.KeyboardButton({
+                        text: locale === 'en' ? BOT_SEARCH_SHORTCUT_EN : BOT_SEARCH_SHORTCUT_ZH,
+                    }),
+                ],
+            }),
+        ],
+    });
+}
 
 export interface BotSearchSession {
     token: string;
@@ -29,6 +53,7 @@ export interface BotSearchSession {
 export class TelegramBotSearchSessions {
     private sessions = new Map<string, BotSearchSession>();
     private pendingFolderInputs = new Map<string, { token: string; expiresAt: number }>();
+    private pendingSearchQueries = new Map<string, number>();
     constructor(private now = Date.now) {}
 
     private prune(now: number) {
@@ -40,6 +65,29 @@ export class TelegramBotSearchSessions {
                 this.pendingFolderInputs.delete(scope);
             }
         }
+        for (const [scope, expiresAt] of this.pendingSearchQueries) {
+            if (expiresAt <= now) this.pendingSearchQueries.delete(scope);
+        }
+    }
+
+    setPendingSearchQuery(scope: string): void {
+        const now = this.now();
+        this.prune(now);
+        this.pendingFolderInputs.delete(scope);
+        this.pendingSearchQueries.set(scope, now + SEARCH_PROMPT_TTL_MS);
+    }
+
+    consumePendingSearchQuery(scope: string): boolean {
+        const now = this.now();
+        this.prune(now);
+        const expiresAt = this.pendingSearchQueries.get(scope);
+        if (!expiresAt || expiresAt <= now) return false;
+        this.pendingSearchQueries.delete(scope);
+        return true;
+    }
+
+    clearPendingSearchQuery(scope: string): void {
+        this.pendingSearchQueries.delete(scope);
     }
 
     create(input: {
