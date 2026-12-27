@@ -1347,13 +1347,19 @@ function mergeChannelExecutionState(item: TaskCenterItem | null, row: any): Task
     return item;
 }
 
+function matchesChannelJobChat(row: { chat_id?: unknown; user_id?: unknown }, chatId: string): boolean {
+    const normalizedChatId = canonicalTelegramChatKey(chatId);
+    const jobChatId = canonicalTelegramChatKey(row.chat_id ?? row.user_id);
+    return Boolean(normalizedChatId) && jobChatId === normalizedChatId;
+}
+
 async function loadTaskCenterItems(chatId: string, userId: number): Promise<TaskCenterItem[]> {
     const ordinaryItems = listDownloadTaskGroups(chatId, userId)
         .map(ordinaryTaskCenterItem)
         .filter((item): item is TaskCenterItem => Boolean(item));
     const channelRows = await listTelegramActiveTaskQueues(userId, 1000);
     const channelItems = channelRows
-        .filter(row => String(row.chat_id || '') === chatId)
+        .filter(row => matchesChannelJobChat(row, chatId))
         .map(row => {
             const paramsSource = row.params;
             const params = typeof paramsSource === 'string'
@@ -1377,10 +1383,10 @@ async function findTaskCenterItem(
         return group ? ordinaryTaskCenterItem(group) : null;
     }
     const rows = await listTelegramActiveTaskQueues(userId, 1000);
-    const matches = rows.filter(job => String(job.chat_id || '') === chatId && String(job.id).toLowerCase().startsWith(id.toLowerCase()));
+    const matches = rows.filter(job => matchesChannelJobChat(job, chatId) && String(job.id).toLowerCase().startsWith(id.toLowerCase()));
     if (matches.length !== 1) return null;
     const row = matches[0];
-    if (String(row.chat_id || '') !== chatId) return null;
+    if (!matchesChannelJobChat(row, chatId)) return null;
     const paramsSource = row.params;
     const params = typeof paramsSource === 'string'
         ? (() => { try { const parsed = JSON.parse(paramsSource); return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}; } catch { return {}; } })()
@@ -1420,7 +1426,7 @@ async function renderTaskCenterList(
 export async function handleTasks(message: Api.Message, locale?: TelegramLocale): Promise<void> {
     try {
         const senderId = message.senderId?.toJSNumber();
-        const chatId = message.chatId?.toString();
+        const chatId = canonicalTelegramChatKey(message.chatId?.toString() || senderId);
         if (!senderId || !chatId) {
             await message.reply({ message: MSG.ERR_TASKS });
             return;
@@ -1444,7 +1450,7 @@ async function operateChannelTaskCenterItem(
 ): Promise<{ ok: boolean; toast: string }> {
     if (action === 'retry') return { ok: false, toast: '该频道任务请使用现有失败重试入口' };
     const rows = await listTelegramActiveTaskQueues(userId, 1000);
-    const matches = rows.filter(job => String(job.chat_id || '') === chatId && String(job.id).toLowerCase().startsWith(id.toLowerCase()));
+    const matches = rows.filter(job => matchesChannelJobChat(job, chatId) && String(job.id).toLowerCase().startsWith(id.toLowerCase()));
     if (matches.length !== 1) return { ok: false, toast: matches.length > 1 ? '任务 ID 前缀不唯一，请刷新任务列表' : '任务已结束或已失效' };
     const row = matches[0];
     const fullId = String(row.id);
@@ -1640,7 +1646,7 @@ async function getBulkTaskImpact(userId: number, chatId: string): Promise<BulkTa
         ordinaryTasks: ordinaryGroups.length,
         ordinaryActiveFiles: ordinaryGroups.reduce((sum, item) => sum + item.active, 0),
         ordinaryPendingFiles: ordinaryGroups.reduce((sum, item) => sum + item.pending, 0),
-        channelTasks: channelRows.filter(row => String(row.chat_id || '') === chatId).length,
+        channelTasks: channelRows.filter(row => matchesChannelJobChat(row, chatId)).length,
     };
 }
 
@@ -1685,7 +1691,7 @@ async function requestBulkTaskCancellation(message: Api.Message): Promise<void> 
 async function cancelTasksForScope(userId: number, chatId: string): Promise<BulkTaskImpact> {
     const channelRows = await listTelegramActiveTaskQueues(userId, 1000);
     let channelTasks = 0;
-    for (const row of channelRows.filter(item => String(item.chat_id || '') === chatId)) {
+    for (const row of channelRows.filter(item => matchesChannelJobChat(item, chatId))) {
         const cancelled = await cancelTelegramBackgroundJob(userId, String(row.id), chatId);
         if (!cancelled) continue;
         channelTasks += 1;
@@ -1890,7 +1896,7 @@ export async function handleChannelTaskQueueCallback(client: TelegramClient, upd
         }
         const rows = await listTelegramActiveTaskQueues(userId, 1000);
         const callbackChatId = getCallbackChatKey(update);
-        const matches = rows.filter(job => String(job.chat_id || '') === callbackChatId && String(job.id).toLowerCase().startsWith(selector.toLowerCase()));
+        const matches = rows.filter(job => matchesChannelJobChat(job, callbackChatId) && String(job.id).toLowerCase().startsWith(selector.toLowerCase()));
         if (matches.length !== 1) {
             await client.invoke(new Api.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: matches.length > 1 ? '任务 ID 前缀不唯一，请使用新版 /tasks 刷新' : '任务已结束或已失效', alert: true }));
             return;

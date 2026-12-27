@@ -315,7 +315,7 @@ export function parseTaskCenterCallback(data: string): ParsedTaskCenterCallback 
 }
 
 export function ordinaryTaskCenterItem(group: DownloadTaskGroupSnapshot): TaskCenterItem | null {
-    if (group.hidden || group.kind === 'channel' || group.state === 'completed' || group.state === 'cancelled' || group.state === 'cancelling') return null;
+    if (group.hidden || group.state === 'completed' || group.state === 'cancelled' || group.state === 'cancelling') return null;
     const state: TaskCenterState = group.systemPause
         ? 'cooling'
         : group.state as TaskCenterState;

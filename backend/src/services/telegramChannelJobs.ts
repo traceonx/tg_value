@@ -1789,7 +1789,7 @@ async function resolveUniqueTelegramBackgroundJobId(userId: number, selector: st
          FROM telegram_background_jobs
          WHERE user_id = $1
            AND id::text LIKE $2
-           AND ($3::bigint IS NULL OR chat_id = $3::bigint)
+           AND ($3::bigint IS NULL OR COALESCE(chat_id, user_id) = $3::bigint)
          ORDER BY created_at DESC
          LIMIT 2`,
         [userId, `${normalized}%`, chatId || null]
@@ -1804,7 +1804,7 @@ export async function pauseTelegramBackgroundJob(userId: number, selector: strin
         `UPDATE telegram_background_jobs
          SET status = 'paused', paused_at = NOW(), updated_at = NOW()
          WHERE user_id = $1 AND id = $2::uuid
-           AND ($3::bigint IS NULL OR chat_id = $3::bigint)
+           AND ($3::bigint IS NULL OR COALESCE(chat_id, user_id) = $3::bigint)
            AND finished_at IS NULL AND status NOT IN ('completed', 'completed_with_errors', 'cancelled')
          RETURNING id, source, status`,
         [userId, jobId, chatId || null]
@@ -1821,7 +1821,7 @@ export async function resumeTelegramBackgroundJob(userId: number, selector: stri
              download_status = CASE WHEN cooldown_until IS NOT NULL AND cooldown_until > NOW() THEN 'cooling' ELSE 'active' END,
              updated_at = NOW()
          WHERE user_id = $1 AND id = $2::uuid
-           AND ($3::bigint IS NULL OR chat_id = $3::bigint)
+           AND ($3::bigint IS NULL OR COALESCE(chat_id, user_id) = $3::bigint)
            AND cancelled_at IS NULL AND status = 'paused'
            AND (cooldown_until IS NULL OR cooldown_until <= NOW())
          RETURNING id, source, status`,
@@ -1837,7 +1837,7 @@ export async function cancelTelegramBackgroundJob(userId: number, selector: stri
         `UPDATE telegram_background_jobs
          SET status = 'cancelled', scan_status = 'cancelled', download_status = 'cancelled', cancelled_at = NOW(), finished_at = NOW(), updated_at = NOW()
          WHERE user_id = $1 AND id = $2::uuid
-           AND ($3::bigint IS NULL OR chat_id = $3::bigint)
+           AND ($3::bigint IS NULL OR COALESCE(chat_id, user_id) = $3::bigint)
            AND finished_at IS NULL AND status NOT IN ('completed', 'completed_with_errors', 'cancelled')
          RETURNING id, source, status`,
         [userId, jobId, chatId || null]
