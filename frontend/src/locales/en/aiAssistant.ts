@@ -32,7 +32,7 @@ export const aiAssistant = {
     verboseLabel: 'Verbose Mode',
     verboseDesc: 'Show tool call trace at the top of assistant replies',
     languageLabel: 'Output Language',
-    langZh: '简体中文',
+    langZh: 'Simplified Chinese',
     langEn: 'English',
     providerLabel: 'LLM Provider',
     providerChatGpt: 'ChatGPT (Plus/Pro OAuth or OpenAI API Key)',
