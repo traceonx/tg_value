@@ -700,8 +700,59 @@ export async function createChannelSearchDownloadJob(input: {
     let refs: TelegramDownloadMessageRef[];
     try {
         const messages = (await selected.client.getMessages(input.source as any, { ids })).filter(Boolean) as Api.Message[];
-        const downloadable = await filterConfiguredTelegramBatchMessages(await expandMessagesWithMediaGroups(selected.client, input.source, messages));
+        const expanded = await expandMessagesWithMediaGroups(selected.client, input.source, messages);
+        const downloadable = await filterConfiguredTelegramBatchMessages(expanded);
         refs = downloadable.map(message => toChannelDownloadRef(input.source, message)).filter((ref): ref is TelegramDownloadMessageRef => Boolean(ref));
+        const hasVideoInRefs = refs.some(ref => ref.fileInfo?.mimeType?.toLowerCase().startsWith('video/'));
+        if (!hasVideoInRefs) {
+            const commentRefs: TelegramDownloadMessageRef[] = [];
+            for (const post of messages) {
+                const replies = (post as any)?.replies;
+                if (!replies?.comments || !Number(replies?.replies || 0)) continue;
+                try {
+                    const discussion = await selected.client.invoke(new Api.messages.GetDiscussionMessage({
+                        peer: input.source as any,
+                        msgId: post.id,
+                    }));
+                    const root = discussion.messages.at(-1);
+                    if (!(root instanceof Api.Message) || !(root.peerId instanceof Api.PeerChannel)) continue;
+                    const discussionSource = `-100${root.peerId.channelId.toString()}`;
+                    let offsetId = 0;
+                    const seenCommentIds = new Set<number>();
+                    for (let pageIndex = 0; pageIndex < 20; pageIndex++) {
+                        const batch = await selected.client.getMessages(discussionSource as any, {
+                            replyTo: root.id,
+                            limit: 50,
+                            offsetId,
+                        });
+                        if (!batch.length) break;
+                        for (const msg of batch) {
+                            if (!(msg instanceof Api.Message) || seenCommentIds.has(msg.id)) continue;
+                            const reply = msg.replyTo;
+                            if (!(reply instanceof Api.MessageReplyHeader) || (reply.replyToTopId ?? reply.replyToMsgId) !== root.id) continue;
+                            seenCommentIds.add(msg.id);
+                            const ref = toChannelDownloadRef(discussionSource, msg);
+                            if (!ref?.fileInfo) continue;
+                            const isVideo = ref.fileInfo.mimeType.toLowerCase().startsWith('video/')
+                                || (msg.document instanceof Api.Document && msg.document.attributes.some(attr => attr instanceof Api.DocumentAttributeVideo));
+                            if (!isVideo) continue;
+                            ref.origin = 'comment';
+                            ref.channelPostId = post.id;
+                            commentRefs.push(ref);
+                        }
+                        if (batch.length < 50) break;
+                        const oldest = batch.reduce((min, m) => (m && m.id > 0 ? Math.min(min, m.id) : min), Infinity);
+                        if (!Number.isFinite(oldest) || (offsetId && oldest >= offsetId)) break;
+                        offsetId = oldest;
+                    }
+                } catch (commentError) {
+                    console.warn(`🤖 展开帖子 ${input.source}/${post.id} 评论区视频失败:`, commentError);
+                }
+            }
+            if (commentRefs.length > 0) {
+                refs = commentRefs;
+            }
+        }
         propagateTelegramDownloadGroupContext(refs);
         if (input.fileNames) {
             for (const ref of refs) {

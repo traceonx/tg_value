@@ -101,7 +101,7 @@ test('searchTelegramChannelVideosWithDeps merges, deduplicates, filters animated
     const result = await searchTelegramChannelVideosWithDeps({ query: '航拍', limit: 3 }, deps);
     assert.equal(seenRequests.length, 2);
     assert.equal(seenRequests[0].broadcastsOnly, true);
-    assert.equal(seenRequests[0].filter?.className, 'InputMessagesFilterVideo');
+    assert.equal(seenRequests[0].filter?.className, 'InputMessagesFilterEmpty');
     assert.deepEqual(released, ['acc-1', 'acc-2']);
     assert.deepEqual(result.searchedAccountIds, ['acc-1', 'acc-2']);
     assert.equal(result.items.length, 2);
@@ -157,4 +157,50 @@ test('searchTelegramChannelVideosWithDeps skips cooled-down or expired accounts 
     assert.deepEqual(stopped, ['flood-acc']);
     assert.equal(result.warnings.length, 3);
     assert.deepEqual(result.warnings.map(w => w.reason), ['expired', 'cooldown', 'cooldown']);
+});
+
+test('searchTelegramChannelVideosWithDeps matches album cover posts and discussion-comment posts while filtering plain text', async () => {
+    const accounts = [makeAccount({ id: 'acc-1', displayName: '主号', username: 'main_user' })];
+    const coverPost = {
+        id: 101,
+        date: 1700001000,
+        message: '《H2O沙中足迹》（2008日）【全12集】\n#H2O沙中足迹',
+        peerId: new Api.PeerChannel({ channelId: bigInt(4004) }),
+        replies: { comments: true, replies: 12 },
+    } as unknown as Api.Message;
+    const albumPost = {
+        id: 102,
+        date: 1700001100,
+        message: '《夏日合集》',
+        peerId: new Api.PeerChannel({ channelId: bigInt(4004) }),
+        groupedId: bigInt(987654321),
+    } as unknown as Api.Message;
+    const plainTextPost = {
+        id: 103,
+        date: 1700001200,
+        message: '纯文字公告 H2O沙中足迹',
+        peerId: new Api.PeerChannel({ channelId: bigInt(4004) }),
+    } as unknown as Api.Message;
+
+    const deps: TelegramGlobalSearchDeps = {
+        listEnabledAccounts: async () => accounts,
+        acquireAccount: (accountId) => ({
+            accountId,
+            client: {
+                invoke: async () => ({
+                    chats: [{ id: bigInt(4004), title: '动漫资源库', username: 'anime_hub', broadcast: true }],
+                    messages: [coverPost, albumPost, plainTextPost],
+                }),
+            },
+            release: () => undefined,
+        }),
+        stopAccountForError: async () => undefined,
+    };
+
+    const result = await searchTelegramChannelVideosWithDeps({ query: 'H2O沙中足迹' }, deps);
+    assert.equal(result.items.length, 2);
+    assert.deepEqual(result.items.map(i => i.messageId), [102, 101]);
+    assert.equal(result.items[0].fileName, '《夏日合集》');
+    assert.equal(result.items[1].fileName, '《H2O沙中足迹》（2008日）【全12集】');
+    assert.equal(result.items[1].size, 0);
 });
