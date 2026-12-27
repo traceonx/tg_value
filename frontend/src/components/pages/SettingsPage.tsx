@@ -16,6 +16,7 @@ import { IndeterminateSpinner } from "../ui/IndeterminateSpinner";
 import { errorCode, errorMessage } from "../../services/unknownError";
 import { Dialog } from "../ui/Dialog";
 import { TelegramUserAccountsPanel } from "./TelegramUserAccountsPanel";
+import { AiAssistantPanel } from "./AiAssistantPanel";
 import { AppUpdate } from './AppUpdate';
 import { Card, CardHeader } from '../ui/Card';
 import { underlineTabClass } from '../ui/Tabs';
@@ -1565,6 +1566,8 @@ export const SettingsPage = ({ storageStats, onSignedOut, onOpenTasksForAccount,
                     onNotice={showNotice}
                     requestConfirmation={requestConfirmation}
                 />
+
+                <AiAssistantPanel onNotice={showNotice} />
             </SettingsSection>
             </>}
 
