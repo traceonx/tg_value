@@ -56,7 +56,8 @@ export interface TelegramGlobalVideoSearchResult {
 }
 
 export interface TelegramSearchClientLike {
-    invoke(request: Api.messages.SearchGlobal): Promise<any>;
+    invoke(request: Api.messages.SearchGlobal | Api.messages.Search): Promise<any>;
+    getDialogs?(params?: { limit?: number }): Promise<any[]>;
 }
 
 export interface TelegramLeasedSearchAccount {
@@ -125,12 +126,17 @@ function hasChannelMediaGroup(message: Api.Message): boolean {
     return groupedId !== undefined && groupedId !== null && String(groupedId).trim() !== '';
 }
 
+function hasChannelPhotoMedia(message: Api.Message): boolean {
+    const media = (message as any)?.media;
+    return Boolean(media && (media.className === 'MessageMediaPhoto' || media.photo));
+}
+
 export function isSearchableChannelPostCandidate(message: Api.Message): boolean {
     if (!message || (message as any).sticker || isAnimatedGif(message)) return false;
     if (isSearchableChannelVideoMessage(message)) return true;
     const caption = String((message as any).message || '').trim();
     if (!caption) return false;
-    return hasChannelMediaGroup(message) || hasChannelDiscussionComments(message);
+    return hasChannelMediaGroup(message) || hasChannelDiscussionComments(message) || hasChannelPhotoMedia(message);
 }
 
 function buildOffsetPeer(cursor?: TelegramGlobalSearchCursor): Api.TypeInputPeer {
@@ -232,36 +238,20 @@ export async function searchTelegramChannelVideosWithDeps(
             }
 
             let lastChannelMessage: { channelId: string; accessHash?: string; messageId: number; date: number } | null = null;
+            let matchedForAccount = 0;
 
-            for (const message of rawMessages) {
-                if (!message || typeof message.id !== 'number' || message.id <= 0) continue;
-                const channelId = getPeerChannelId((message as any).peerId);
-                if (!channelId) continue;
-                const chat = chats.get(channelId);
-                // Strictly keep broadcast channels (exclude megagroups unless broadcast flag is set).
-                if (chat && chat.broadcast === false) continue;
-
-                const accessHash = chat?.accessHash !== undefined && chat?.accessHash !== null
-                    ? String(chat.accessHash)
-                    : undefined;
-                lastChannelMessage = {
-                    channelId,
-                    accessHash,
-                    messageId: message.id,
-                    date: Number(message.date) || 0,
-                };
-
+            const collectMatchedMessage = (message: Api.Message, chat: any, channelId: string) => {
                 const isDirectVideo = isSearchableChannelVideoMessage(message);
-                if (!isDirectVideo && !isSearchableChannelPostCandidate(message)) continue;
+                if (!isDirectVideo && !isSearchableChannelPostCandidate(message)) return;
                 const fileInfo = extractFileInfo(message);
-                if (isDirectVideo && !fileInfo) continue;
+                if (isDirectVideo && !fileInfo) return;
 
                 const username = typeof chat?.username === 'string' && chat.username.trim()
                     ? chat.username.trim().replace(/^@/, '')
                     : undefined;
                 const source = username ? `@${username}` : `-100${channelId}`;
                 const key = `${source.toLowerCase()}:${message.id}`;
-                if (deduped.has(key)) continue;
+                if (deduped.has(key)) return;
 
                 const channelTitle = String(chat?.title || (username ? `@${username}` : `Channel ${channelId}`));
                 const link = username
@@ -290,6 +280,27 @@ export async function searchTelegramChannelVideosWithDeps(
                     accountId: account.id,
                     accountLabel,
                 });
+                matchedForAccount += 1;
+            };
+
+            for (const message of rawMessages) {
+                if (!message || typeof message.id !== 'number' || message.id <= 0) continue;
+                const channelId = getPeerChannelId((message as any).peerId);
+                if (!channelId) continue;
+                const chat = chats.get(channelId);
+                // Strictly keep broadcast channels (exclude megagroups unless broadcast flag is set).
+                if (chat && chat.broadcast === false) continue;
+
+                const accessHash = chat?.accessHash !== undefined && chat?.accessHash !== null
+                    ? String(chat.accessHash)
+                    : undefined;
+                lastChannelMessage = {
+                    channelId,
+                    accessHash,
+                    messageId: message.id,
+                    date: Number(message.date) || 0,
+                };
+                collectMatchedMessage(message, chat, channelId);
             }
 
             if (rawMessages.length >= limit && lastChannelMessage) {
@@ -300,6 +311,40 @@ export async function searchTelegramChannelVideosWithDeps(
                     offsetPeerAccessHash: lastChannelMessage.accessHash,
                     offsetId: lastChannelMessage.messageId,
                 };
+            }
+
+            // Fallback: Telegram SearchGlobal often misses CJK substrings or archived/muted channels
+            // that per-channel messages.Search finds directly.
+            if (!cursor && matchedForAccount === 0 && typeof leased.client.getDialogs === 'function') {
+                const dialogs = await leased.client.getDialogs({ limit: 100 });
+                const channels = (Array.isArray(dialogs) ? dialogs : []).filter((dialog: any) => {
+                    const entity = dialog?.entity;
+                    return Boolean(entity && entity.className === 'Channel' && entity.broadcast !== false && dialog?.inputEntity);
+                });
+                for (const dialog of channels) {
+                    if (deduped.size >= limit) break;
+                    const entity = dialog.entity;
+                    const channelId = String(entity.id ?? '').trim();
+                    if (!/^\d+$/.test(channelId)) continue;
+                    const channelResp = await leased.client.invoke(new Api.messages.Search({
+                        peer: dialog.inputEntity,
+                        q: query,
+                        filter: new Api.InputMessagesFilterEmpty(),
+                        minDate: 0,
+                        maxDate: 0,
+                        offsetId: 0,
+                        addOffset: 0,
+                        limit: Math.min(10, limit),
+                        maxId: 0,
+                        minId: 0,
+                        hash: bigInt.zero,
+                    }));
+                    const channelMsgs: Api.Message[] = Array.isArray(channelResp?.messages) ? channelResp.messages : [];
+                    for (const message of channelMsgs) {
+                        if (!message || typeof message.id !== 'number' || message.id <= 0) continue;
+                        collectMatchedMessage(message, entity, channelId);
+                    }
+                }
             }
         } catch (error) {
             await deps.stopAccountForError(account.id, error).catch(() => undefined);
@@ -348,7 +393,13 @@ export async function searchTelegramChannelVideos(
 ): Promise<TelegramGlobalVideoSearchResult> {
     return searchTelegramChannelVideosWithDeps(request, {
         listEnabledAccounts: () => telegramAccountRepository.listEnabledAccounts(),
-        acquireAccount: accountId => telegramUserClientPool.acquireAccount(accountId),
+        acquireAccount: accountId => {
+            const leased = telegramUserClientPool.acquireAccount(accountId);
+            if (leased) return leased;
+            const client = telegramUserClientPool.getAccountClient(accountId);
+            if (!client) return null;
+            return { accountId, client, release: () => undefined };
+        },
         stopAccountForError: (accountId, error) => stopTelegramAccountForError(accountId, error),
     });
 }

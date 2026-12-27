@@ -204,3 +204,44 @@ test('searchTelegramChannelVideosWithDeps matches album cover posts and discussi
     assert.equal(result.items[1].fileName, '《H2O沙中足迹》（2008日）【全12集】');
     assert.equal(result.items[1].size, 0);
 });
+
+test('searchTelegramChannelVideosWithDeps falls back to per-channel messages.Search when SearchGlobal returns empty', async () => {
+    const accounts = [makeAccount({ id: 'acc-1', displayName: '主号', username: 'main_user' })];
+    const perChannelCalls: any[] = [];
+    const channelEntity = {
+        className: 'Channel',
+        id: bigInt(5005),
+        title: '动漫二次元管理局',
+        username: 'anime_admin',
+        broadcast: true,
+    };
+    const fallbackVideo = makeVideoMessage(201, 5005, 1700002000, 'Curiosity_EP04.mp4', 50000, 1041, '好奇的心情 4 经典老片');
+
+    const deps: TelegramGlobalSearchDeps = {
+        listEnabledAccounts: async () => accounts,
+        acquireAccount: (accountId) => ({
+            accountId,
+            client: {
+                getDialogs: async () => [
+                    { entity: channelEntity, inputEntity: new Api.InputPeerChannel({ channelId: bigInt(5005), accessHash: bigInt(1) }) },
+                ],
+                invoke: async (req: any) => {
+                    if (req.className === 'messages.SearchGlobal') {
+                        return { chats: [], messages: [] };
+                    }
+                    perChannelCalls.push(req);
+                    return { chats: [channelEntity], messages: [fallbackVideo] };
+                },
+            },
+            release: () => undefined,
+        }),
+        stopAccountForError: async () => undefined,
+    };
+
+    const result = await searchTelegramChannelVideosWithDeps({ query: '好奇的心情', limit: 15 }, deps);
+    assert.equal(perChannelCalls.length, 1);
+    assert.equal(perChannelCalls[0].className, 'messages.Search');
+    assert.equal(result.items.length, 1);
+    assert.equal(result.items[0].fileName, 'Curiosity_EP04.mp4');
+    assert.equal(result.items[0].channelTitle, '动漫二次元管理局');
+});
