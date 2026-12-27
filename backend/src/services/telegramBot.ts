@@ -616,7 +616,7 @@ async function handleGlobalSearchCallback(update: Api.UpdateBotCallbackQuery, da
     const directTargets = targets.filter(item => item.size > 0);
     const syntheticMessage = {
         id: Number(update.msgId),
-        chatId: update.peer ? getPeerId(update.peer as any, true) : chatIdStr,
+        chatId: chatIdStr,
         peerId: update.peer,
         senderId: update.userId,
         reply: async (params: any) => client!.sendMessage(update.peer, params),
