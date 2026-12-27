@@ -22,7 +22,7 @@ interface AiAssistantConfig {
 }
 
 interface AiAssistantPanelProps {
-    onNotice?: (message: string, title?: string, tone?: 'success' | 'error' | 'info' | 'warning') => Promise<void> | void;
+    onNotice?: (message: string, title?: string, tone?: 'success' | 'error' | 'info') => Promise<void> | void;
 }
 
 export function AiAssistantPanel({ onNotice }: AiAssistantPanelProps) {
