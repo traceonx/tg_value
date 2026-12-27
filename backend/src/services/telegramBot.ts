@@ -17,7 +17,7 @@ import {
     getBotSearchPageItems,
     isBotSearchShortcutText,
 } from './telegramBotSearch.js';
-import { createChannelSearchDownloadJob } from './telegramChannelJobs.js';
+import { createChannelSearchDownloadJob, listTelegramActiveTaskQueues } from './telegramChannelJobs.js';
 import { claimResumableOrdinaryTransferTasks, type OrdinaryTaskResumeInfo } from './transferTasks.js';
 import { joinFolderPath, normalizeFolderPath } from '../utils/folderPath.js';
 import { handleTelegramFolderCallback } from './telegramCommands.js';
@@ -474,7 +474,7 @@ async function handleAiAssistantMessage(message: Api.Message, senderId: number, 
             listActiveTasks: async () => {
                 const activeJobs = await listTelegramActiveTaskQueues(senderId, 20);
                 return activeJobs.length > 0
-                    ? activeJobs.map(j => `${j.source} (${j.status}, 完成 ${j.success_count}/${j.total_count})`).join('; ')
+                    ? activeJobs.map((j: any) => `${j.source} (${j.status}, 完成 ${j.success_count}/${j.total_count})`).join('; ')
                     : '当前没有进行中的后台频道任务';
             },
         });
