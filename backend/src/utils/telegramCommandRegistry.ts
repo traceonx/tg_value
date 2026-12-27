@@ -55,7 +55,7 @@ export const BOT_COMMANDS: BotCommandDefinition[] = [
     { command: 'tg_unsub', description: '取消频道订阅', helpDescription: '按频道或订阅 ID 请求取消订阅', category: 'channels', aliases: ['tg_unsubscribe'], usage: '<频道|订阅 ID>', help: true },
 ];
 
-export const MAIN_COMMANDS = ['start', 'download', 'files', 'tasks', 'subscriptions', 'settings', 'help'];
+export const MAIN_COMMANDS = ['search', 'start', 'download', 'files', 'tasks', 'subscriptions', 'settings', 'help'];
 BOT_COMMANDS.push(
     { command: 'download', description: '下载文件', helpDescription: '链接、日期或标签下载', category: 'main' },
     { command: 'files', description: '浏览和搜索文件', helpDescription: '浏览、搜索和操作文件', category: 'main' },

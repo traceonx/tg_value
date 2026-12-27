@@ -194,6 +194,7 @@ async function handleBotHomeCallback(update: Api.UpdateBotCallbackQuery, data: s
     if (!openMatch) return;
     const command = openMatch[1];
     const message = await currentMessage();
+    if (command === 'search') return promptGlobalChannelSearch(message, userId, locale);
     if (command === 'files') return handleList(message, [], locale);
     if (menuPanels[command]) return showMenuPanel(message, command, locale);
     if (command === 'start') return showMenuPanel(message, 'home', locale);
@@ -376,7 +377,7 @@ async function promptGlobalChannelSearch(message: Api.Message, senderId: number,
             ? '🔎 Send a keyword to search videos across all joined channels (e.g. 4K drone), or send "cancel".'
             : '🔎 请直接发送要搜索的视频关键词（例如：4K 航拍），发送“取消”退出。',
         parseMode: false,
-        buttons: buildBotSearchShortcutKeyboard(locale),
+        buttons: new Api.ReplyKeyboardHide({}),
     });
 }
 
@@ -389,7 +390,7 @@ async function applyPendingBotSearchQueryInput(message: Api.Message, senderId: n
         await message.reply({
             message: isEn ? 'Search cancelled.' : '已取消搜索。',
             parseMode: false,
-            buttons: buildBotSearchShortcutKeyboard(locale),
+            buttons: new Api.ReplyKeyboardHide({}),
         });
         return true;
     }
@@ -2287,9 +2288,9 @@ export async function initTelegramBot(credentialsOverride?: TelegramBotCredentia
                         await message.reply({
                             message: savedLocale === 'en'
                                 ? '🔎 Tap "🔎 Channel search" below anytime to search videos across your channels.'
-                                : '🔎 可随时点击下方「🔎 频道搜索」按钮直接输入关键词搜视频。',
+                                : '🔎 可随时从菜单顶部点击 /search 进行频道视频搜索。',
                             parseMode: false,
-                            buttons: buildBotSearchShortcutKeyboard(savedLocale),
+                            buttons: new Api.ReplyKeyboardHide({}),
                         });
                     }
                     return;

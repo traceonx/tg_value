@@ -16,8 +16,8 @@ export const menuPanels: Record<string, string[][]> = {
 };
 
 export const menuLabels: Record<string, Record<string, string>> = {
-    zh: { download: '下载文件', files: '浏览和搜索文件', subscriptions: '频道订阅', settings: '设置' },
-    en: { download: 'Download files', files: 'Browse and search files', subscriptions: 'Channel subscriptions', settings: 'Settings' },
+    zh: { search: '频道搜索', download: '下载文件', files: '浏览和搜索文件', subscriptions: '频道订阅', settings: '设置' },
+    en: { search: 'Channel search', download: 'Download files', files: 'Browse and search files', subscriptions: 'Channel subscriptions', settings: 'Settings' },
 };
 
 export const fileMenuNotes: Record<string, string> = {
