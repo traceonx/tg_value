@@ -51,7 +51,7 @@ import { resolveTelegramStorageFolderPersistent, resolveTelegramTaskStorageFolde
 import { consumeOrGetTelegramTargetState } from '../utils/telegramTargetStateStore.js';
 import { findDuplicateFile, getDuplicateMode } from '../utils/duplicatePolicy.js';
 import { DownloadTaskQueue, type DownloadTaskGroupInput, type DownloadTaskGroupSnapshot } from './downloadTaskQueue.js';
-import { persistOrdinaryTransferTask } from './transferTasks.js';
+import { persistOrdinaryTransferTask, saveOrdinaryTaskResumeInfo } from './transferTasks.js';
 import { saveAndIndexWithCompensation, compensateIndexedWriteAfterCancel } from './storageWrite.js';
 import { acquireStorageAccountOperationLease, withStorageAccountOperationLease } from './storageAccountOperation.js';
 import { lockStorageAccountForUse } from './storageAccountLifecycle.js';
@@ -2063,6 +2063,12 @@ async function processBatchUploadSnapshot(client: TelegramClient | undefined, qu
     };
     await admitOrdinaryTransferTask(initialAlbumGroup);
     downloadQueue.ensureGroup(initialAlbumGroup);
+    void saveOrdinaryTaskResumeInfo(groupId, {
+        kind: 'bot_messages',
+        chatId: chatId.toString(),
+        messageIds: snapshot.map(m => m.id).filter(id => Number.isSafeInteger(id) && id > 0),
+        folder: queue.storageFolder ?? null,
+    }).catch(() => undefined);
     const sharedCaption = mediaGroupCaption;
     const activeUserClient = getTelegramUserClient();
     const shouldPrefetchForwardedSources = activeUserClient
@@ -2498,6 +2504,16 @@ export async function downloadTelegramChannelRange(
         targetAccountId: storageTarget.accountId,
         expectedTotal: downloadableRefs.length,
     });
+    if (!executionGroupKey) {
+        void saveOrdinaryTaskResumeInfo(channelGroupId, {
+            kind: 'message_link',
+            source,
+            messageId: startMessageId,
+            ...(commentId !== undefined ? { commentId } : {}),
+            ...(fileNameOverride !== undefined ? { fileName: fileNameOverride } : {}),
+            baseFolder: taskFolderOverride ?? null,
+        }).catch(() => undefined);
+    }
     const views = new Map(downloadableRefs.map(item => [item.sourceKey + ':' + item.id, {
         fileName: telegramDownloadFileName(fileNameOverride, item.fileInfo.fileName), typeEmoji: '📄', phase: 'queued' as ConsolidatedUploadFile['phase'],
         total: item.totalSize, startedAt: Date.now(),
@@ -2883,6 +2899,12 @@ export async function handleFileUpload(client: TelegramClient, event: NewMessage
         };
         await admitOrdinaryTransferTask(singleGroup);
         downloadQueue.ensureGroup(singleGroup);
+        void saveOrdinaryTaskResumeInfo(singleGroupId, {
+            kind: 'bot_messages',
+            chatId: chatIdStr,
+            messageIds: [message.id],
+            folder: previewFolder ?? null,
+        }).catch(() => undefined);
 
         if (message.chatId) {
             await checkAndResetSession(client, chatId);

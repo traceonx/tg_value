@@ -2378,7 +2378,7 @@ export async function recoverInterruptedTelegramJobs(botClient: TelegramClient):
             `SELECT DISTINCT j.*
              FROM telegram_background_jobs j
              JOIN telegram_download_items i ON i.job_id = j.id
-             WHERE j.kind IN ('date_range', 'tag_download', 'subscription_sync')
+             WHERE (j.kind IN ('date_range', 'tag_download', 'subscription_sync') OR j.kind = 'search_download')
                AND j.finished_at IS NULL
                AND j.cancelled_at IS NULL
                AND j.status IN ('pending', 'running', 'failed', 'completed_with_errors', 'cooling')

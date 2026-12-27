@@ -255,13 +255,63 @@ export async function listTransferTasks(options: {
     return result.rows.map(mapTask);
 }
 
+export type OrdinaryTaskResumeInfo =
+    | { kind: 'bot_messages'; chatId: string; messageIds: number[]; folder?: string | null }
+    | { kind: 'message_link'; source: string; messageId: number; commentId?: number; folderName?: string; fileName?: string; baseFolder?: string | null };
+
+export async function saveOrdinaryTaskResumeInfo(groupId: string, resumeInfo: OrdinaryTaskResumeInfo): Promise<void> {
+    await query(
+        `UPDATE transfer_tasks
+         SET payload = payload || jsonb_build_object('resumeInfo', $2::jsonb),
+             updated_at = NOW()
+         WHERE source_type = 'telegram_bot' AND id = $1`,
+        [groupId, JSON.stringify(resumeInfo)],
+    );
+}
+
+export async function claimResumableOrdinaryTransferTasks(limit = 10): Promise<TransferTaskRecord[]> {
+    const safeLimit = Math.max(1, Math.min(50, Math.floor(limit)));
+    const result = await query(
+        `WITH picked AS (
+             SELECT source_type, id
+             FROM transfer_tasks
+             WHERE source_type = 'telegram_bot'
+               AND status IN ('pending', 'running')
+               AND payload ? 'resumeInfo'
+               AND COALESCE((payload->>'resumeAttempts')::int, 0) < 2
+             ORDER BY created_at ASC
+             LIMIT $1
+         )
+         UPDATE transfer_tasks t
+         SET status = 'interrupted',
+             stage = 'recovering',
+             retryable = true,
+             payload = t.payload || jsonb_build_object('resumeAttempts', COALESCE((t.payload->>'resumeAttempts')::int, 0) + 1),
+             error = '服务重启后正在自动恢复下载任务',
+             finished_at = NOW(),
+             updated_at = NOW()
+         FROM picked
+         WHERE t.source_type = picked.source_type AND t.id = picked.id
+         RETURNING t.*`,
+        [safeLimit],
+    );
+    return result.rows.map(mapTask);
+}
+
 export async function markTransferTasksAfterRestart(): Promise<void> {
     await query(
         `UPDATE transfer_tasks
          SET status = 'interrupted', stage = 'retry_required', retryable = true,
              error = '服务重启中断了普通 Bot 下载。请在 Telegram 中重新发送原文件后重试。',
              finished_at = NOW(), updated_at = NOW()
-         WHERE source_type = 'telegram_bot' AND status IN ('pending','running','paused')`,
+         WHERE source_type = 'telegram_bot'
+           AND (
+               status = 'paused'
+               OR (
+                   status IN ('pending', 'running')
+                   AND (NOT (payload ? 'resumeInfo') OR COALESCE((payload->>'resumeAttempts')::int, 0) >= 2)
+               )
+           )`,
     );
 }
 

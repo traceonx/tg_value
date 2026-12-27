@@ -16,6 +16,7 @@ import {
     isBotSearchShortcutText,
 } from './telegramBotSearch.js';
 import { createChannelSearchDownloadJob } from './telegramChannelJobs.js';
+import { claimResumableOrdinaryTransferTasks, type OrdinaryTaskResumeInfo } from './transferTasks.js';
 import { joinFolderPath, normalizeFolderPath } from '../utils/folderPath.js';
 import { handleTelegramFolderCallback } from './telegramCommands.js';
 import { installTelegramPromptCopy } from './telegramPromptCopy.js';
@@ -121,6 +122,7 @@ export function scheduleTelegramBotPostStartup(restoreUserAccounts: () => Promis
             if (generation !== postStartupGeneration || !activeClient || client !== activeClient || !activeClient.connected || getTelegramBotStatus().status !== 'ready') return;
             startTelegramSubscriptionWorker(activeClient);
             startTelegramJobRecoveryWorker(activeClient);
+            void recoverResumableOrdinaryTasks(activeClient).catch(error => console.error('🤖 恢复重启中断的普通下载任务失败:', error));
             console.log('🤖 Telegram 用户账号及订阅后台任务已在隔离窗口后恢复');
         })().catch(error => console.error('🤖 Telegram 启动后运行时恢复失败:', error));
     }, delayMs);
@@ -775,6 +777,56 @@ async function downloadAllCommentVideos(message: Api.Message, senderId: number, 
         await message.reply({ message: t(locale, 'bot.comments.allDone', { successful, failed, skipped }), parseMode: false });
     } catch (error) {
         await message.reply({ message: t(locale, 'bot.link.failed', { error: error instanceof Error ? error.message : String(error) }), parseMode: false });
+    }
+}
+
+async function recoverResumableOrdinaryTasks(activeClient: TelegramClient): Promise<void> {
+    const tasks = await claimResumableOrdinaryTransferTasks(10);
+    if (tasks.length === 0) return;
+    console.log(`♻️ 发现 ${tasks.length} 个重启中断的可恢复普通下载任务，开始自动续传...`);
+    for (const task of tasks) {
+        const resumeInfo = task.payload?.resumeInfo as OrdinaryTaskResumeInfo | undefined;
+        if (!resumeInfo || typeof resumeInfo !== 'object') continue;
+        const ownerUserId = task.ownerUserId ?? (task.chatId && /^\d+$/.test(task.chatId) ? Number(task.chatId) : 0);
+        const targetChat = task.chatId || (ownerUserId > 0 ? String(ownerUserId) : '');
+        if (!targetChat) continue;
+        try {
+            if (resumeInfo.kind === 'message_link') {
+                const locale = ownerUserId > 0 ? await getTelegramUserLocaleOrDefault(ownerUserId) : DEFAULT_LOCALE;
+                const syntheticMessage = {
+                    id: 0,
+                    chatId: targetChat,
+                    senderId: ownerUserId > 0 ? { toJSNumber: () => ownerUserId } : undefined,
+                    reply: async (params: any) => activeClient.sendMessage(targetChat as any, params),
+                } as unknown as Api.Message;
+                const target = task.targetProvider
+                    ? storageManager.getTarget(task.targetProvider, task.targetAccountId ?? null)
+                    : storageManager.getActiveTarget();
+                await downloadMessageLink(
+                    syntheticMessage,
+                    ownerUserId,
+                    {
+                        source: resumeInfo.source,
+                        messageId: resumeInfo.messageId,
+                        ...(resumeInfo.commentId !== undefined ? { commentId: resumeInfo.commentId } : {}),
+                        ...(resumeInfo.folderName !== undefined ? { folderName: resumeInfo.folderName } : {}),
+                        ...(resumeInfo.fileName !== undefined ? { fileName: resumeInfo.fileName } : {}),
+                    },
+                    locale,
+                    false,
+                    { target, baseFolder: resumeInfo.baseFolder ?? task.targetFolder ?? null },
+                );
+            } else if (resumeInfo.kind === 'bot_messages' && Array.isArray(resumeInfo.messageIds) && resumeInfo.messageIds.length > 0) {
+                const fetched = await activeClient.getMessages(resumeInfo.chatId as any, { ids: resumeInfo.messageIds });
+                for (const msg of fetched) {
+                    if (msg instanceof Api.Message) {
+                        void handleFileUpload(activeClient, msg).catch(err => console.error(`♻️ 恢复普通消息下载失败 (${msg.id}):`, err));
+                    }
+                }
+            }
+        } catch (error) {
+            console.error(`♻️ 自动恢复下载任务失败 (${task.id}):`, error);
+        }
     }
 }
 
