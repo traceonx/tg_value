@@ -7,6 +7,8 @@ import { selectTelegramDownloadAccount, stopTelegramAccountForError } from './te
 import type { TelegramMessageLink } from './telegramMessageLink.js';
 import { TelegramLinkFolderChoices, runTelegramLinkFolderChoice } from './telegramLinkFolderChoice.js';
 import { searchTelegramChannelVideos } from './telegramGlobalSearch.js';
+import { getAiAssistantConfig } from './aiAssistantConfig.js';
+import { aiConversationAgent } from './aiAgent.js';
 import {
     BOT_SEARCH_PAGE_SIZE,
     TelegramBotSearchSessions,
@@ -15,7 +17,7 @@ import {
     getBotSearchPageItems,
     isBotSearchShortcutText,
 } from './telegramBotSearch.js';
-import { createChannelSearchDownloadJob } from './telegramChannelJobs.js';
+import { createChannelSearchDownloadJob, listTelegramActiveTaskQueues } from './telegramChannelJobs.js';
 import { claimResumableOrdinaryTransferTasks, type OrdinaryTaskResumeInfo } from './transferTasks.js';
 import { joinFolderPath, normalizeFolderPath } from '../utils/folderPath.js';
 import { handleTelegramFolderCallback } from './telegramCommands.js';
@@ -396,6 +398,104 @@ async function applyPendingBotSearchQueryInput(message: Api.Message, senderId: n
     }
     await handleGlobalChannelSearch(message, senderId, text, locale);
     return true;
+}
+
+async function handleAiAssistantMessage(message: Api.Message, senderId: number, promptText: string, locale: TelegramLocale): Promise<void> {
+    const queryText = promptText.trim();
+    if (!queryText) {
+        await message.reply({ message: locale === 'en' ? '🤖 Please enter what you want to search or download.' : '🤖 请直接输入你想搜索或下载的内容，例如：“帮我搜一下 好奇的心情”。', parseMode: false });
+        return;
+    }
+    const thinking = await message.reply({
+        message: locale === 'en' ? '🤖 Thinking...' : '🤖 正在思考并检索...',
+        parseMode: false,
+    });
+    const chatIdStr = messageChatKey(message, senderId);
+    const scope = `${chatIdStr}:${senderId}`;
+    try {
+        const result = await aiConversationAgent.chat(scope, queryText, {
+            searchChannelVideos: async (query, limit) => {
+                const res = await searchTelegramChannelVideos({ query, limit });
+                return {
+                    items: res.items,
+                    warnings: res.warnings.map(w => `${w.accountLabel}: ${w.message}`),
+                };
+            },
+            downloadSearchItems: async (items, requestedFolder) => {
+                const baseFolder = await resolveTelegramStorageFolderPersistent(chatIdStr, null);
+                const folderName = requestedFolder ? normalizeFolderPath(requestedFolder) : undefined;
+                const folderOverride = folderName ? joinFolderPath(baseFolder, folderName) : (baseFolder || telegramMessageLinkFolderName({ source: '@search', messageId: 1 }));
+                const selectedTarget = await consumeOrGetTelegramTargetState(chatIdStr);
+                const storageTarget = selectedTarget
+                    ? storageManager.getTarget(selectedTarget.provider, selectedTarget.accountId)
+                    : storageManager.getActiveTarget();
+
+                const directItems = items.filter(item => item.size > 0);
+                const postItems = items.filter(item => item.size <= 0);
+                let queuedCount = 0;
+
+                const grouped = new Map<string, { source: string; accountId?: string; ids: number[] }>();
+                for (const item of directItems) {
+                    const key = `${item.source.toLowerCase()}::${item.accountId}`;
+                    const bucket = grouped.get(key) || { source: item.source, accountId: item.accountId, ids: [] };
+                    bucket.ids.push(item.messageId);
+                    grouped.set(key, bucket);
+                }
+                for (const group of grouped.values()) {
+                    const created = await createChannelSearchDownloadJob({
+                        userId: senderId,
+                        chatId: Number(chatIdStr) || null,
+                        source: group.source,
+                        messageIds: group.ids,
+                        folderOverride,
+                        target: storageTarget,
+                        preferredAccountId: group.accountId,
+                        locale,
+                    });
+                    queuedCount += created.totalCount;
+                }
+                for (const post of postItems) {
+                    await downloadMessageLink(
+                        message,
+                        senderId,
+                        { source: post.source, messageId: post.messageId, ...(folderName ? { folderName } : {}) },
+                        locale,
+                        true,
+                        { target: storageTarget, baseFolder },
+                    );
+                    queuedCount += 1;
+                }
+                return {
+                    queuedCount,
+                    folder: folderOverride,
+                    details: `已提交 ${queuedCount} 项到 ${folderOverride}`,
+                };
+            },
+            listActiveTasks: async () => {
+                const activeJobs = await listTelegramActiveTaskQueues(senderId, 20);
+                return activeJobs.length > 0
+                    ? activeJobs.map((j: any) => `${j.source} (${j.status}, 完成 ${j.success_count}/${j.total_count})`).join('; ')
+                    : '当前没有进行中的后台频道任务';
+            },
+        });
+        const replyText = result.reply.slice(0, 3900);
+        if (thinking?.id && client) {
+            await client.editMessage(message.peerId, { message: Number(thinking.id), text: replyText, parseMode: false }).catch(async () => {
+                await message.reply({ message: replyText, parseMode: false });
+            });
+        } else {
+            await message.reply({ message: replyText, parseMode: false });
+        }
+    } catch (error) {
+        const errText = `❌ AI 助手处理失败：${error instanceof Error ? error.message : String(error)}`;
+        if (thinking?.id && client) {
+            await client.editMessage(message.peerId, { message: Number(thinking.id), text: errText, parseMode: false }).catch(async () => {
+                await message.reply({ message: errText, parseMode: false });
+            });
+        } else {
+            await message.reply({ message: errText, parseMode: false });
+        }
+    }
 }
 
 async function handleGlobalChannelSearch(message: Api.Message, senderId: number, rawQuery: string, locale: TelegramLocale) {
@@ -2878,7 +2978,29 @@ export async function initTelegramBot(credentialsOverride?: TelegramBotCredentia
                 if (message.media) {
                     // 处理文件上传
                     await handleFileUpload(client, event);
+                    return;
                 }
+
+                // AI Assistant conversational search & download
+                if (text && (await isAuthenticatedAsync(senderId))) {
+                    const aiConfig = await getAiAssistantConfig();
+                    if (aiConfig.enabled) {
+                        const locale = await getTelegramUserLocaleOrDefault(senderId);
+                        if (text === '/ai' || text.startsWith('/ai ')) {
+                            await handleAiAssistantMessage(message, senderId, text.slice('/ai'.length), locale);
+                            return;
+                        }
+                        if (text.startsWith('/noai ')) {
+                            await handleGlobalChannelSearch(message, senderId, text.slice('/noai '.length), locale);
+                            return;
+                        }
+                        if (aiConfig.globalMode && !text.startsWith('/')) {
+                            await handleAiAssistantMessage(message, senderId, text, locale);
+                            return;
+                        }
+                    }
+                }
+
                 // Unauthenticated User Text
                 if (!(await isAuthenticatedAsync(senderId)) && text && !text.startsWith('/')) {
                     await message.reply({ message: MSG.UNKNOWN_TEXT });

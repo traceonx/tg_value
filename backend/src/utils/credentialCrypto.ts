@@ -22,6 +22,9 @@ const SENSITIVE_SETTING_KEYS = new Set([
     'telegram_api_id',
     'telegram_api_hash',
     'telegram_user_session',
+    'ai_api_key',
+    'ai_oauth_access_token',
+    'ai_oauth_refresh_token',
 ]);
 
 function getCredentialSecret(): string {
