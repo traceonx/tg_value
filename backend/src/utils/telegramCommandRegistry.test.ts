@@ -12,7 +12,7 @@ test('Bot command registry is the single source for menu and help', () => {
 });
 
 test('high-frequency commands lead the menu and legacy aliases stay hidden', () => {
-    assert.deepEqual(buildBotCommandMenu().map(command => command.command), ['start', 'download', 'files', 'tasks', 'subscriptions', 'settings', 'help']);
+    assert.deepEqual(buildBotCommandMenu().map(command => command.command), ['search', 'start', 'download', 'files', 'tasks', 'subscriptions', 'settings', 'help']);
     assert.equal(findBotCommand('/task')?.command, 'tasks');
     assert.equal(findBotCommand('/cleanup')?.command, 'cleanup_settings');
     assert.equal(buildBotCommandMenu().some(command => command.command === 'cleanup'), false);

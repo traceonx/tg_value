@@ -77,7 +77,7 @@ test('localized command menus preserve command names and order', () => {
     const en = buildBotCommandMenu('en');
     assert.deepEqual(en.map(item => item.command), zh.map(item => item.command));
     assert.notDeepEqual(en.map(item => item.description), zh.map(item => item.description));
-    assert.deepEqual(zh.map(item => item.command), ['start', 'download', 'files', 'tasks', 'subscriptions', 'settings', 'help']);
+    assert.deepEqual(zh.map(item => item.command), ['search', 'start', 'download', 'files', 'tasks', 'subscriptions', 'settings', 'help']);
     assert.ok(menuPanels.settings.flat().includes('language'));
     assert.match(bot, /command === 'language'[\s\S]*languageKeyboard\(\)/);
 });

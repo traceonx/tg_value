@@ -16,6 +16,7 @@ import {
     isBotSearchShortcutText,
 } from './telegramBotSearch.js';
 import { createChannelSearchDownloadJob } from './telegramChannelJobs.js';
+import { claimResumableOrdinaryTransferTasks, type OrdinaryTaskResumeInfo } from './transferTasks.js';
 import { joinFolderPath, normalizeFolderPath } from '../utils/folderPath.js';
 import { handleTelegramFolderCallback } from './telegramCommands.js';
 import { installTelegramPromptCopy } from './telegramPromptCopy.js';
@@ -121,6 +122,7 @@ export function scheduleTelegramBotPostStartup(restoreUserAccounts: () => Promis
             if (generation !== postStartupGeneration || !activeClient || client !== activeClient || !activeClient.connected || getTelegramBotStatus().status !== 'ready') return;
             startTelegramSubscriptionWorker(activeClient);
             startTelegramJobRecoveryWorker(activeClient);
+            void recoverResumableOrdinaryTasks(activeClient).catch(error => console.error('🤖 恢复重启中断的普通下载任务失败:', error));
             console.log('🤖 Telegram 用户账号及订阅后台任务已在隔离窗口后恢复');
         })().catch(error => console.error('🤖 Telegram 启动后运行时恢复失败:', error));
     }, delayMs);
@@ -192,6 +194,7 @@ async function handleBotHomeCallback(update: Api.UpdateBotCallbackQuery, data: s
     if (!openMatch) return;
     const command = openMatch[1];
     const message = await currentMessage();
+    if (command === 'search') return promptGlobalChannelSearch(message, userId, locale);
     if (command === 'files') return handleList(message, [], locale);
     if (menuPanels[command]) return showMenuPanel(message, command, locale);
     if (command === 'start') return showMenuPanel(message, 'home', locale);
@@ -374,7 +377,7 @@ async function promptGlobalChannelSearch(message: Api.Message, senderId: number,
             ? '🔎 Send a keyword to search videos across all joined channels (e.g. 4K drone), or send "cancel".'
             : '🔎 请直接发送要搜索的视频关键词（例如：4K 航拍），发送“取消”退出。',
         parseMode: false,
-        buttons: buildBotSearchShortcutKeyboard(locale),
+        buttons: new Api.ReplyKeyboardHide({}),
     });
 }
 
@@ -387,7 +390,7 @@ async function applyPendingBotSearchQueryInput(message: Api.Message, senderId: n
         await message.reply({
             message: isEn ? 'Search cancelled.' : '已取消搜索。',
             parseMode: false,
-            buttons: buildBotSearchShortcutKeyboard(locale),
+            buttons: new Api.ReplyKeyboardHide({}),
         });
         return true;
     }
@@ -775,6 +778,56 @@ async function downloadAllCommentVideos(message: Api.Message, senderId: number, 
         await message.reply({ message: t(locale, 'bot.comments.allDone', { successful, failed, skipped }), parseMode: false });
     } catch (error) {
         await message.reply({ message: t(locale, 'bot.link.failed', { error: error instanceof Error ? error.message : String(error) }), parseMode: false });
+    }
+}
+
+async function recoverResumableOrdinaryTasks(activeClient: TelegramClient): Promise<void> {
+    const tasks = await claimResumableOrdinaryTransferTasks(10);
+    if (tasks.length === 0) return;
+    console.log(`♻️ 发现 ${tasks.length} 个重启中断的可恢复普通下载任务，开始自动续传...`);
+    for (const task of tasks) {
+        const resumeInfo = task.payload?.resumeInfo as OrdinaryTaskResumeInfo | undefined;
+        if (!resumeInfo || typeof resumeInfo !== 'object') continue;
+        const ownerUserId = task.ownerUserId ?? (task.chatId && /^\d+$/.test(task.chatId) ? Number(task.chatId) : 0);
+        const targetChat = task.chatId || (ownerUserId > 0 ? String(ownerUserId) : '');
+        if (!targetChat) continue;
+        try {
+            if (resumeInfo.kind === 'message_link') {
+                const locale = ownerUserId > 0 ? await getTelegramUserLocaleOrDefault(ownerUserId) : DEFAULT_LOCALE;
+                const syntheticMessage = {
+                    id: 0,
+                    chatId: targetChat,
+                    senderId: ownerUserId > 0 ? { toJSNumber: () => ownerUserId } : undefined,
+                    reply: async (params: any) => activeClient.sendMessage(targetChat as any, params),
+                } as unknown as Api.Message;
+                const target = task.targetProvider
+                    ? storageManager.getTarget(task.targetProvider, task.targetAccountId ?? null)
+                    : storageManager.getActiveTarget();
+                await downloadMessageLink(
+                    syntheticMessage,
+                    ownerUserId,
+                    {
+                        source: resumeInfo.source,
+                        messageId: resumeInfo.messageId,
+                        ...(resumeInfo.commentId !== undefined ? { commentId: resumeInfo.commentId } : {}),
+                        ...(resumeInfo.folderName !== undefined ? { folderName: resumeInfo.folderName } : {}),
+                        ...(resumeInfo.fileName !== undefined ? { fileName: resumeInfo.fileName } : {}),
+                    },
+                    locale,
+                    false,
+                    { target, baseFolder: resumeInfo.baseFolder ?? task.targetFolder ?? null },
+                );
+            } else if (resumeInfo.kind === 'bot_messages' && Array.isArray(resumeInfo.messageIds) && resumeInfo.messageIds.length > 0) {
+                const fetched = await activeClient.getMessages(resumeInfo.chatId as any, { ids: resumeInfo.messageIds });
+                for (const msg of fetched) {
+                    if (msg instanceof Api.Message) {
+                        void handleFileUpload(activeClient, { message: msg } as NewMessageEvent).catch(err => console.error(`♻️ 恢复普通消息下载失败 (${msg.id}):`, err));
+                    }
+                }
+            }
+        } catch (error) {
+            console.error(`♻️ 自动恢复下载任务失败 (${task.id}):`, error);
+        }
     }
 }
 
@@ -2235,9 +2288,9 @@ export async function initTelegramBot(credentialsOverride?: TelegramBotCredentia
                         await message.reply({
                             message: savedLocale === 'en'
                                 ? '🔎 Tap "🔎 Channel search" below anytime to search videos across your channels.'
-                                : '🔎 可随时点击下方「🔎 频道搜索」按钮直接输入关键词搜视频。',
+                                : '🔎 可随时从菜单顶部点击 /search 进行频道视频搜索。',
                             parseMode: false,
-                            buttons: buildBotSearchShortcutKeyboard(savedLocale),
+                            buttons: new Api.ReplyKeyboardHide({}),
                         });
                     }
                     return;
