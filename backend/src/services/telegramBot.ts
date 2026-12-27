@@ -820,7 +820,7 @@ async function recoverResumableOrdinaryTasks(activeClient: TelegramClient): Prom
                 const fetched = await activeClient.getMessages(resumeInfo.chatId as any, { ids: resumeInfo.messageIds });
                 for (const msg of fetched) {
                     if (msg instanceof Api.Message) {
-                        void handleFileUpload(activeClient, msg).catch(err => console.error(`♻️ 恢复普通消息下载失败 (${msg.id}):`, err));
+                        void handleFileUpload(activeClient, { message: msg } as NewMessageEvent).catch(err => console.error(`♻️ 恢复普通消息下载失败 (${msg.id}):`, err));
                     }
                 }
             }

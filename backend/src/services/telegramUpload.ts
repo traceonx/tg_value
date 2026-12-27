@@ -2066,7 +2066,7 @@ async function processBatchUploadSnapshot(client: TelegramClient | undefined, qu
     void saveOrdinaryTaskResumeInfo(groupId, {
         kind: 'bot_messages',
         chatId: chatId.toString(),
-        messageIds: snapshot.map(m => m.id).filter(id => Number.isSafeInteger(id) && id > 0),
+        messageIds: snapshot.map(m => m.message.id).filter(id => Number.isSafeInteger(id) && id > 0),
         folder: queue.storageFolder ?? null,
     }).catch(() => undefined);
     const sharedCaption = mediaGroupCaption;
