@@ -612,8 +612,33 @@ async function handleGlobalSearchCallback(update: Api.UpdateBotCallbackQuery, da
         ? storageManager.getTarget(selectedTarget.provider, selectedTarget.accountId)
         : storageManager.getActiveTarget();
 
+    const postCandidates = targets.filter(item => item.size <= 0);
+    const directTargets = targets.filter(item => item.size > 0);
+    const syntheticMessage = {
+        id: Number(update.msgId),
+        chatId: update.peer ? getPeerId(update.peer as any, true) : chatIdStr,
+        peerId: update.peer,
+        senderId: update.userId,
+        reply: async (params: any) => client!.sendMessage(update.peer, params),
+    } as unknown as Api.Message;
+
+    if (postCandidates.length === 1 && directTargets.length === 0) {
+        const post = postCandidates[0];
+        session.queuedIds.add(post.id);
+        await refreshMenu();
+        await downloadMessageLink(
+            syntheticMessage,
+            senderId,
+            { source: post.source, messageId: post.messageId, folderName: session.folder },
+            locale,
+            true,
+            { target: storageTarget, baseFolder },
+        );
+        return;
+    }
+
     const grouped = new Map<string, { source: string; accountId?: string; ids: number[]; itemIds: string[] }>();
-    for (const item of targets) {
+    for (const item of directTargets) {
         const key = `${item.source.toLowerCase()}::${item.accountId}`;
         const bucket = grouped.get(key) || { source: item.source, accountId: item.accountId, ids: [], itemIds: [] };
         bucket.ids.push(item.messageId);
@@ -639,6 +664,19 @@ async function handleGlobalSearchCallback(update: Api.UpdateBotCallbackQuery, da
             group.itemIds.forEach(id => session.queuedIds.add(id));
         } catch (error) {
             errors.push(`${group.source}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+    }
+    for (const post of postCandidates) {
+        try {
+            await downloadAllCommentVideos(
+                syntheticMessage,
+                senderId,
+                { source: post.source, messageId: post.messageId, folderName: session.folder },
+                locale,
+            );
+            session.queuedIds.add(post.id);
+        } catch (error) {
+            errors.push(`${post.source}: ${error instanceof Error ? error.message : String(error)}`);
         }
     }
 
