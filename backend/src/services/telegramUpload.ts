@@ -1266,11 +1266,11 @@ export function cancelDownloadTaskGroup(groupId: string, chatId: string, userId:
 }
 
 function ordinaryGroupId(prefix: 's' | 'a', chatId: string, identity: string): string {
-    return `${prefix}${crypto.createHash('sha256').update(`${chatId}:${identity}`).digest('base64url').slice(0, 22)}`;
+    return `${prefix}${crypto.createHash('sha256').update(`${chatId}:${identity}`).digest('hex').slice(0, 22)}`;
 }
 
 function channelExecutionGroupId(key: string): string {
-    return `j${crypto.createHash('sha256').update(key).digest('base64url').slice(0, 22)}`;
+    return `j${crypto.createHash('sha256').update(key).digest('hex').slice(0, 22)}`;
 }
 
 export function getChannelExecutionGroup(jobId: string) {

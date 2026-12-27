@@ -206,6 +206,57 @@ function testAdaptersHideTerminalOrdinaryGroupsAndMapChannelRows() {
         active: 0, pending: 0, completed: 1, failed: 0, cancelled: 0, createdAt: now, updatedAt: now,
     }), null);
 
+    // Non-hidden channel-kind memory groups (e.g. message-link / comment-video downloads) must appear in /tasks.
+    const linkDownload = ordinaryTaskCenterItem({
+        id: 'j0123456789abcdef012345',
+        kind: 'channel',
+        title: '@demo_channel',
+        chatId: '123',
+        userId: 7,
+        hidden: false,
+        state: 'running',
+        total: 2,
+        active: 1,
+        pending: 1,
+        completed: 0,
+        failed: 0,
+        cancelled: 0,
+        currentFileName: 'video.mp4',
+        createdAt: now - 1000,
+        updatedAt: now,
+    });
+    assert.equal(linkDownload?.sourceType, 'memory');
+    assert.equal(linkDownload?.kind, 'channel');
+    assert.equal(linkDownload?.state, 'running');
+    const linkPage = buildTaskCenterPage([linkDownload!], 0, { now });
+    assert.match(linkPage.text, /🟢 运行中 1/);
+    assert(flattenData(linkPage.rows).includes('tc_d_m_j0123456789abcdef012345_0'));
+    assert.deepEqual(parseTaskCenterCallback('tc_d_m_j0123456789abcdef012345_0'), {
+        view: 'detail',
+        sourceType: 'memory',
+        id: 'j0123456789abcdef012345',
+        page: 0,
+    });
+
+    // Hidden channel execution groups (backed by telegram_background_jobs) must remain hidden to avoid duplicates.
+    assert.equal(ordinaryTaskCenterItem({
+        id: 'jfedcba9876543210fedcba',
+        kind: 'channel',
+        title: '@demo_channel',
+        chatId: '123',
+        userId: 7,
+        hidden: true,
+        state: 'running',
+        total: 5,
+        active: 1,
+        pending: 4,
+        completed: 0,
+        failed: 0,
+        cancelled: 0,
+        createdAt: now - 1000,
+        updatedAt: now,
+    }), null);
+
     const channel = channelTaskCenterItem({
         id: 'cafebabedeadbeef',
         kind: 'tag_download',
