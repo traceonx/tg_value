@@ -7,6 +7,7 @@ import { appCopy } from './app';
 import { serviceErrors } from './serviceErrors';
 import { management } from './management';
 import { remainingPages } from './remainingPages';
+import { aiAssistant } from './aiAssistant';
 import { mergeCatalogs } from '../../i18n/mergeCatalogs';
 
-export default mergeCatalogs(base, { common, auth, files, errors: { ...errors, services: serviceErrors }, appCopy, management }, remainingPages);
+export default mergeCatalogs(base, { common, auth, files, errors: { ...errors, services: serviceErrors }, appCopy, management, aiAssistant }, remainingPages);
