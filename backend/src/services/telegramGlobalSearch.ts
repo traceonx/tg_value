@@ -115,6 +115,24 @@ export function isSearchableChannelVideoMessage(message: Api.Message): boolean {
     return attrs.some((attr: any) => attr?.className === 'DocumentAttributeVideo');
 }
 
+function hasChannelDiscussionComments(message: Api.Message): boolean {
+    const replies = (message as any)?.replies;
+    return Boolean(replies?.comments) && Number(replies?.replies || 0) > 0;
+}
+
+function hasChannelMediaGroup(message: Api.Message): boolean {
+    const groupedId = (message as any)?.groupedId ?? (message as any)?.grouped_id;
+    return groupedId !== undefined && groupedId !== null && String(groupedId).trim() !== '';
+}
+
+export function isSearchableChannelPostCandidate(message: Api.Message): boolean {
+    if (!message || (message as any).sticker || isAnimatedGif(message)) return false;
+    if (isSearchableChannelVideoMessage(message)) return true;
+    const caption = String((message as any).message || '').trim();
+    if (!caption) return false;
+    return hasChannelMediaGroup(message) || hasChannelDiscussionComments(message);
+}
+
 function buildOffsetPeer(cursor?: TelegramGlobalSearchCursor): Api.TypeInputPeer {
     if (cursor?.offsetPeerChannelId && /^\d+$/.test(cursor.offsetPeerChannelId)) {
         const accessHash = cursor.offsetPeerAccessHash && /^-?\d+$/.test(cursor.offsetPeerAccessHash)
@@ -195,7 +213,7 @@ export async function searchTelegramChannelVideosWithDeps(
             const response = await leased.client.invoke(new Api.messages.SearchGlobal({
                 broadcastsOnly: true,
                 q: query,
-                filter: new Api.InputMessagesFilterVideo(),
+                filter: new Api.InputMessagesFilterEmpty(),
                 minDate: 0,
                 maxDate: 0,
                 offsetRate: cursor?.offsetRate || 0,
@@ -233,9 +251,10 @@ export async function searchTelegramChannelVideosWithDeps(
                     date: Number(message.date) || 0,
                 };
 
-                if (!isSearchableChannelVideoMessage(message)) continue;
+                const isDirectVideo = isSearchableChannelVideoMessage(message);
+                if (!isDirectVideo && !isSearchableChannelPostCandidate(message)) continue;
                 const fileInfo = extractFileInfo(message);
-                if (!fileInfo) continue;
+                if (isDirectVideo && !fileInfo) continue;
 
                 const username = typeof chat?.username === 'string' && chat.username.trim()
                     ? chat.username.trim().replace(/^@/, '')
@@ -248,6 +267,11 @@ export async function searchTelegramChannelVideosWithDeps(
                 const link = username
                     ? `https://t.me/${username}/${message.id}`
                     : `https://t.me/c/${channelId}/${message.id}`;
+                const caption = String((message as any).message || '').trim().slice(0, 300);
+                const firstLine = caption.split(/\r?\n/)[0]?.trim().slice(0, 72);
+                const displayName = isDirectVideo
+                    ? fileInfo!.fileName
+                    : (firstLine || fileInfo?.fileName || `Post #${message.id}`);
 
                 deduped.set(key, {
                     id: `${source}:${message.id}`,
@@ -257,11 +281,11 @@ export async function searchTelegramChannelVideosWithDeps(
                     ...(username ? { channelUsername: username } : {}),
                     messageId: message.id,
                     date: Number(message.date) || 0,
-                    fileName: fileInfo.fileName,
-                    mimeType: fileInfo.mimeType,
-                    size: getEstimatedFileSize(message),
+                    fileName: displayName,
+                    mimeType: fileInfo?.mimeType || 'video/mp4',
+                    size: isDirectVideo ? getEstimatedFileSize(message) : 0,
                     duration: extractVideoDuration(message),
-                    caption: String((message as any).message || '').trim().slice(0, 300),
+                    caption,
                     link,
                     accountId: account.id,
                     accountLabel,

@@ -65,8 +65,12 @@ import { getTelegramUserLocaleOrDefault } from './telegramLocalePreferences.js';
 import { DEFAULT_LOCALE, formatBytes as formatLocalizedBytes, t, type TelegramLocale } from '../i18n/telegram.js';
 
 const UPLOAD_DIR = process.env.UPLOAD_DIR || './data/uploads';
-const DEFAULT_TELEGRAM_DOWNLOAD_WORKERS = Math.max(1, Math.min(16, parseInt(process.env.TELEGRAM_DOWNLOAD_WORKERS || '4', 10) || 4));
-const TELEGRAM_DOWNLOAD_PART_SIZE = 512 * 1024;
+const DEFAULT_TELEGRAM_DOWNLOAD_WORKERS = Math.max(1, Math.min(16, parseInt(process.env.TELEGRAM_DOWNLOAD_WORKERS || '8', 10) || 8));
+const TELEGRAM_DOWNLOAD_PART_SIZE_KB = (() => {
+    const parsed = parseInt(process.env.TELEGRAM_DOWNLOAD_PART_SIZE_KB || '1024', 10);
+    return [256, 512, 1024].includes(parsed) ? parsed : 1024;
+})();
+const TELEGRAM_DOWNLOAD_PART_SIZE = TELEGRAM_DOWNLOAD_PART_SIZE_KB * 1024;
 const TG_BATCH_DEFAULT_LIMIT = 50;
 const TG_LARGE_TASK_SEGMENT_SIZE = Math.max(10, parseInt(process.env.TG_LARGE_TASK_SEGMENT_SIZE || '50', 10) || 50);
 const TG_MIN_FREE_DISK_BYTES = Math.max(1024 * 1024 * 1024, (parseInt(process.env.TG_MIN_FREE_DISK_GB || '8', 10) || 8) * 1024 * 1024 * 1024);
