@@ -504,6 +504,36 @@ async function testCanonicalNameIsComputedBeforeQueueDisplay() {
     assert.match(uploadSource, /currentFileName: file\.fileName, currentFileActive: true/);
 }
 
+function testShowsLiveByteProgressAndSpeedInTaskCenter() {
+    const runningItem = ordinaryTaskCenterItem({
+        id: 'c123456789ab',
+        kind: 'channel',
+        title: '@lspyanxi',
+        chatId: '42',
+        state: 'running',
+        total: 1,
+        active: 1,
+        pending: 0,
+        completed: 0,
+        failed: 0,
+        cancelled: 0,
+        currentFileName: 'video.mp4',
+        downloadedBytes: 50 * 1024 * 1024,
+        totalBytes: 100 * 1024 * 1024,
+        speedBytesPerSec: 2 * 1024 * 1024,
+        createdAt: now - 30_000,
+        updatedAt: now - 1_000,
+    })!;
+    assert.equal(runningItem.progressPercent, 50);
+    const page = buildTaskCenterPage([runningItem], 0, { now });
+    assert.match(page.text, /0\/1 · 50%/);
+    assert.match(page.text, /50 MB \/ 100 MB/);
+    assert.match(page.text, /2 MB\/s/);
+    const detail = buildTaskCenterDetail(runningItem, 0, { now });
+    assert.match(detail.text, /0\/1 · 50%/);
+    assert.match(detail.text, /50 MB \/ 100 MB/);
+}
+
 async function main() {
     testBuildsConcisePaginatedListAndClampsPage();
     testSortsActiveBeforeWaitingAndPaused();
@@ -516,6 +546,7 @@ async function main() {
     testLegacyTaskCardShowsOnlyValidActions();
     testTaskCardUsesScopedPauseEvenWhenGlobalQueueIsRunning();
     await testCanonicalNameIsComputedBeforeQueueDisplay();
+    testShowsLiveByteProgressAndSpeedInTaskCenter();
     console.log('telegram task center ok');
 }
 

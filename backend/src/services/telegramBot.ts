@@ -3,6 +3,7 @@ import { installTelegramRequestGate, TelegramRequestGate } from './telegramReque
 import { telegramAccountStopReason } from './telegramAccountSafety.js';
 import { parseTelegramMessageLink, runTelegramMessageLinkDownload, telegramMessageLinkFolderName, telegramDownloadFileName } from './telegramMessageLink.js';
 import { scanCommentVideos, CommentVideoChoices, commentVideoMenu, commentMessageScope, commentCallbackScope, collectAllCommentVideos, commentDownloadLink } from './telegramCommentVideos.js';
+import { isTelegramSingleMediaLink, type TelegramMediaGroupExpandMode } from './telegramMediaGroup.js';
 import { selectTelegramDownloadAccount, stopTelegramAccountForError } from './telegramMultiAccountRuntime.js';
 import type { TelegramMessageLink } from './telegramMessageLink.js';
 import { TelegramLinkFolderChoices, runTelegramLinkFolderChoice } from './telegramLinkFolderChoice.js';
@@ -844,7 +845,15 @@ async function handleCommentVideoChoice(update: Api.UpdateBotCallbackQuery, data
         }
         return;
     }
-    await downloadMessageLink(message, senderId, action === 'post' ? link : { ...link, commentId: Number(action) }, locale, false);
+    await downloadMessageLink(
+        message,
+        senderId,
+        action === 'post' ? link : { ...link, commentId: Number(action) },
+        locale,
+        false,
+        undefined,
+        action === 'post' ? 'always' : 'none',
+    );
 }
 
 async function downloadAllCommentVideos(message: Api.Message, senderId: number, link: TelegramMessageLink, locale: TelegramLocale) {
@@ -870,7 +879,7 @@ async function downloadAllCommentVideos(message: Api.Message, senderId: number, 
         await message.reply({ message: t(locale, 'bot.comments.allStarted', { count: videos.length }), parseMode: false });
         let successful = 0, failed = 0, skipped = 0;
         for (const video of videos) {
-            const result = await downloadMessageLink(message, senderId, commentDownloadLink(link, video.id, videos.length > 1), locale, false, { target, baseFolder });
+            const result = await downloadMessageLink(message, senderId, commentDownloadLink(link, video.id, videos.length > 1), locale, false, { target, baseFolder }, 'none');
             successful += result?.successful || 0;
             failed += result?.failed || 0;
             if (!result?.successful && !result?.failed) skipped++;
@@ -931,9 +940,19 @@ async function recoverResumableOrdinaryTasks(activeClient: TelegramClient): Prom
     }
 }
 
-async function downloadMessageLink(message: Api.Message, senderId: number, link: TelegramMessageLink, locale: TelegramLocale, inspectDiscussion = true, destination?: { target: StorageTargetSnapshot; baseFolder: string | null }) {
+async function downloadMessageLink(
+    message: Api.Message,
+    senderId: number,
+    link: TelegramMessageLink,
+    locale: TelegramLocale,
+    inspectDiscussion = true,
+    destination?: { target: StorageTargetSnapshot; baseFolder: string | null },
+    mediaGroupMode?: TelegramMediaGroupExpandMode,
+) {
     try {
         if (inspectDiscussion && link.commentId === undefined && await showCommentVideos(message, senderId, link, locale)) return;
+        const resolvedMediaGroupMode: TelegramMediaGroupExpandMode = mediaGroupMode
+            ?? (isTelegramSingleMediaLink(message.message || '') ? 'photo_only' : 'always');
         const chatId = message.chatId!;
         const result = await runTelegramMessageLinkDownload(link, {
             scopeKey: `${chatId}:${senderId}`,
@@ -947,7 +966,7 @@ async function downloadMessageLink(message: Api.Message, senderId: number, link:
             },
             download: (source, ids, target, folder, fileName, commentId) => downloadTelegramChannelRange(
                 client!, message, source, ids[0], 1, 'older', ids,
-                folder, undefined, undefined, undefined, undefined, undefined, senderId, target, undefined, fileName, commentId,
+                folder, undefined, undefined, undefined, undefined, undefined, senderId, target, undefined, fileName, commentId, resolvedMediaGroupMode,
             ),
         });
         if (!result.successful && !result.failed) await message.reply({ message: t(locale, 'bot.link.empty') });

@@ -46,6 +46,9 @@ export interface DownloadTaskGroupSnapshot extends DownloadTaskGroupInput {
     failed: number;
     cancelled: number;
     currentFileName?: string;
+    downloadedBytes?: number;
+    totalBytes?: number;
+    speedBytesPerSec?: number;
     reason?: string;
     systemPause?: DownloadTaskSystemPause;
     createdAt: number;
@@ -827,6 +830,16 @@ export class DownloadTaskQueue {
         if ((this.isGloballyPaused() || scopedPause) && state === 'waiting' && pendingTasks.length > 0) {
             state = 'paused';
         }
+        const activeDownloaded = activeTasks.reduce((sum, task) => sum + (task.downloadedSize || 0), 0);
+        const activeTotal = activeTasks.reduce((sum, task) => sum + (task.totalSize || 0), 0);
+        const now = Date.now();
+        let speedBytesPerSec = 0;
+        for (const task of activeTasks) {
+            if (task.downloadedSize && task.startTime) {
+                const elapsedSec = (now - task.startTime) / 1000;
+                if (elapsedSec >= 0.5) speedBytesPerSec += task.downloadedSize / elapsedSec;
+            }
+        }
         return {
             id: group.id,
             kind: group.kind,
@@ -847,6 +860,8 @@ export class DownloadTaskQueue {
             failed: group.failed,
             cancelled: group.cancelled,
             currentFileName: activeTasks[0]?.fileName,
+            ...(activeTotal > 0 ? { downloadedBytes: activeDownloaded, totalBytes: activeTotal } : {}),
+            ...(speedBytesPerSec > 0 ? { speedBytesPerSec: Math.round(speedBytesPerSec) } : {}),
             reason: this.systemPause
                 ? this.systemPause.reason
                 : state === 'paused' && (scopedPause || this.userPaused)

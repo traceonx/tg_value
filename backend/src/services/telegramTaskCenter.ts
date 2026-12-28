@@ -1,7 +1,7 @@
 import type { DownloadTaskGroupSnapshot } from './downloadTaskQueue.js';
 import type { TransferTaskRecord } from './transferTasks.js';
 import { telegramChannelJobTaskState } from './unifiedTaskMapper.js';
-import { DEFAULT_LOCALE, TELEGRAM_LOCALES, formatDate, t, type TelegramLocale } from '../i18n/telegram.js';
+import { DEFAULT_LOCALE, TELEGRAM_LOCALES, formatBytes, formatDate, t, type TelegramLocale } from '../i18n/telegram.js';
 
 export type TaskCenterSourceType = 'memory' | 'channel';
 export type TaskCenterKind = 'single' | 'album' | 'channel';
@@ -28,6 +28,9 @@ export interface TaskCenterItem {
     failed: number;
     skipped: number;
     progressPercent?: number;
+    downloadedBytes?: number;
+    totalBytes?: number;
+    speedBytesPerSec?: number;
     currentFileName?: string;
     chatId?: string;
     userId?: number;
@@ -143,12 +146,22 @@ function formatAge(timestamp: number, now: number, locale: TelegramLocale): stri
 }
 
 function progressLine(item: TaskCenterItem, locale: TelegramLocale): string {
-    if (item.progressPercent !== undefined) {
-        return `${Math.round(Math.max(0, Math.min(100, item.progressPercent)))}%${item.currentFileName ? ` · ${item.currentFileName}` : ''}`;
-    }
     const finished = Math.min(item.total, item.completed + item.failed + item.skipped);
     const parts = [`${finished}/${item.total}`];
-    if (item.active > 0) parts.push(t(locale, 'taskCenter.progress.active', { count: item.active }));
+    if (item.totalBytes && item.totalBytes > 0) {
+        const downloaded = Math.max(0, Math.min(item.totalBytes, item.downloadedBytes || 0));
+        const pct = item.progressPercent !== undefined
+            ? Math.round(Math.max(0, Math.min(100, item.progressPercent)))
+            : Math.round((downloaded / item.totalBytes) * 100);
+        const speedSuffix = item.speedBytesPerSec && item.speedBytesPerSec > 0
+            ? ` · ${formatBytes(item.speedBytesPerSec, locale)}/s`
+            : '';
+        parts.push(`${pct}% (${formatBytes(downloaded, locale)} / ${formatBytes(item.totalBytes, locale)}${speedSuffix})`);
+    } else if (item.progressPercent !== undefined) {
+        parts.push(`${Math.round(Math.max(0, Math.min(100, item.progressPercent)))}%`);
+    } else if (item.active > 0) {
+        parts.push(t(locale, 'taskCenter.progress.active', { count: item.active }));
+    }
     if (item.pending > 0) parts.push(t(locale, 'taskCenter.progress.pending', { count: item.pending }));
     if (item.failed > 0) parts.push(t(locale, 'taskCenter.progress.failed', { count: item.failed }));
     if (item.skipped > 0) parts.push(t(locale, 'taskCenter.progress.skipped', { count: item.skipped }));
@@ -320,6 +333,9 @@ export function ordinaryTaskCenterItem(group: DownloadTaskGroupSnapshot): TaskCe
         ? 'cooling'
         : group.state as TaskCenterState;
     if (!['running', 'waiting', 'pausing', 'paused', 'cooling'].includes(state)) return null;
+    const progressPercent = group.totalBytes && group.totalBytes > 0
+        ? Math.max(0, Math.min(100, Math.round(((group.downloadedBytes || 0) / group.totalBytes) * 100)))
+        : undefined;
     return {
         sourceType: 'memory',
         id: group.id,
@@ -332,6 +348,10 @@ export function ordinaryTaskCenterItem(group: DownloadTaskGroupSnapshot): TaskCe
         completed: group.completed,
         failed: group.failed,
         skipped: group.cancelled,
+        progressPercent,
+        downloadedBytes: group.downloadedBytes,
+        totalBytes: group.totalBytes,
+        speedBytesPerSec: group.speedBytesPerSec,
         currentFileName: group.currentFileName,
         chatId: group.chatId,
         userId: group.userId,

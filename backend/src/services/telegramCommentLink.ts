@@ -12,7 +12,10 @@ export async function resolveTelegramCommentLink(client: Pick<TelegramClient, 'i
     const comment = messages.find(message => message instanceof Api.Message && message.id === commentId);
     if (!comment) throw new Error('指定评论已删除或当前 Telegram 账号无法读取');
     const reply = comment.replyTo;
-    if (!(reply instanceof Api.MessageReplyHeader) || (reply.replyToTopId ?? reply.replyToMsgId) !== root.id) {
+    const isThreadRoot = comment.id === root.id
+        || discussion.messages.some(message => message instanceof Api.Message && message.id === comment.id)
+        || (Boolean(root.groupedId) && Boolean(comment.groupedId) && comment.groupedId!.toString() === root.groupedId!.toString());
+    if (!isThreadRoot && (!(reply instanceof Api.MessageReplyHeader) || (reply.replyToTopId ?? reply.replyToMsgId) !== root.id)) {
         throw new Error('指定消息不属于该帖子的评论区');
     }
     return { source: discussionSource, messageId: commentId };

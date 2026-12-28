@@ -27,6 +27,20 @@ test('explicit comment uses the discussion peer and supports direct and nested r
     }
 });
 
+test('auto-forwarded thread root and its album items are accepted as valid comment links', async () => {
+    const albumRoot = new Api.Message({ id: 4900, peerId: peer, date: 0, message: '', groupedId: bigInt(777) });
+    const albumSibling = new Api.Message({ id: 4913, peerId: peer, date: 0, message: '', groupedId: bigInt(777) });
+    assert.deepEqual(
+        await resolveTelegramCommentLink(clientFor([albumSibling], [albumRoot]), '@dmlfse', 7788, 4913),
+        { source: '-100987', messageId: 4913 },
+    );
+    const rootClient = {
+        async invoke() { return { messages: [albumRoot] }; },
+        async getMessages() { return [albumRoot]; },
+    } as unknown as Parameters<typeof resolveTelegramCommentLink>[0];
+    assert.deepEqual(await resolveTelegramCommentLink(rootClient, '@dmlfse', 7788, 4900), { source: '-100987', messageId: 4900 });
+});
+
 test('missing comments, missing discussion and unrelated thread messages fail without falling back to the post', async () => {
     await assert.rejects(resolveTelegramCommentLink(clientFor([]), '@dmlfse', 7788, 4913), /已删除/);
     await assert.rejects(resolveTelegramCommentLink(clientFor([], []), '@dmlfse', 7788, 4913), /没有可访问/);
