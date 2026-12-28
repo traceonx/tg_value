@@ -7,7 +7,7 @@ import { isTelegramSingleMediaLink, type TelegramMediaGroupExpandMode } from './
 import { selectTelegramDownloadAccount, stopTelegramAccountForError } from './telegramMultiAccountRuntime.js';
 import type { TelegramMessageLink } from './telegramMessageLink.js';
 import { TelegramLinkFolderChoices, runTelegramLinkFolderChoice } from './telegramLinkFolderChoice.js';
-import { searchTelegramChannelVideos } from './telegramGlobalSearch.js';
+import { searchTelegramChannelVideos, type TelegramChannelVideoSearchItem } from './telegramGlobalSearch.js';
 import { getAiAssistantConfig } from './aiAssistantConfig.js';
 import { aiConversationAgent } from './aiAgent.js';
 import {
@@ -597,6 +597,55 @@ async function applyPendingBotSearchFolderInput(message: Api.Message, senderId: 
     }
 }
 
+async function applyPendingBotSearchFileNameInput(message: Api.Message, senderId: number, text: string): Promise<boolean> {
+    const scope = `${messageChatKey(message, senderId)}:${senderId}`;
+    const session = botSearchSessions.consumePendingFileNameInput(scope);
+    if (!session) return false;
+    const locale = await getTelegramUserLocaleOrDefault(senderId);
+    const isEn = locale === 'en';
+    const raw = text.trim();
+    if (isCancelInput(raw)) {
+        await message.reply({
+            message: isEn ? 'Kept current file naming.' : '已保持当前文件命名设置。',
+            parseMode: false,
+        });
+        return true;
+    }
+    try {
+        if (/^(?:默认|原文件名|default|reset)$/i.test(raw)) {
+            session.customFileName = undefined;
+        } else {
+            telegramDownloadFileName(raw, '');
+            session.customFileName = raw;
+        }
+        if (client && session.peer && session.messageId) {
+            const view = buildBotSearchPageView(session, locale);
+            await client.editMessage(session.peer, {
+                message: session.messageId,
+                text: view.message,
+                parseMode: false,
+                buttons: view.buttons,
+            }).catch(() => undefined);
+        }
+        await message.reply({
+            message: session.customFileName
+                ? (isEn ? `✏️ Custom filename set to: ${session.customFileName}` : `✏️ 文件命名已设置为：${session.customFileName}`)
+                : (isEn ? '✏️ Reset to original filenames.' : '✏️ 已恢复为保留原文件名。'),
+            parseMode: false,
+        });
+        return true;
+    } catch (error) {
+        botSearchSessions.setPendingFileNameInput(scope, session.token);
+        await message.reply({
+            message: isEn
+                ? `❌ Invalid filename: ${error instanceof Error ? error.message : String(error)}\nSend a valid name, "default", or "cancel".`
+                : `❌ 文件名无效：${error instanceof Error ? error.message : String(error)}\n请重新发送文件名（不能包含 / 或 \\），或发送“默认”/“取消”。`,
+            parseMode: false,
+        });
+        return true;
+    }
+}
+
 async function handleGlobalSearchCallback(update: Api.UpdateBotCallbackQuery, data: string) {
     const senderId = update.userId.toJSNumber();
     if (!(await isAuthenticatedAsync(senderId))) {
@@ -605,7 +654,7 @@ async function handleGlobalSearchCallback(update: Api.UpdateBotCallbackQuery, da
     }
     const locale = await getTelegramUserLocaleOrDefault(senderId);
     const isEn = locale === 'en';
-    const match = /^gsearch_([a-f0-9]{16})_(dl_(\d+)|all|prev|next|folder)$/.exec(data);
+    const match = /^gsearch_([a-f0-9]{16})_(dl_(\d+)|all|prev|next|folder|rename|confirm|back)$/.exec(data);
     const scope = `${callbackChatKey(update, senderId)}:${senderId}`;
     const session = match ? botSearchSessions.get(match[1], scope) : null;
     if (!match || !session) {
@@ -642,6 +691,33 @@ async function handleGlobalSearchCallback(update: Api.UpdateBotCallbackQuery, da
                 : `📁 当前保存目录：${session.folder}\n请直接发送新的保存目录名（例如：4K素材/航拍），发送“取消”保持不变。`,
             parseMode: false,
         }).catch(() => undefined);
+        return;
+    }
+
+    if (action === 'rename') {
+        botSearchSessions.setPendingFileNameInput(scope, session.token);
+        const isBatch = (session.pendingDownload?.itemIds.length || 0) > 1;
+        await client!.invoke(new Api.messages.SetBotCallbackAnswer({
+            queryId: update.queryId,
+            message: isEn ? 'Send the custom filename in chat' : '请直接发送自定义文件名',
+        })).catch(() => undefined);
+        await client!.sendMessage(update.peer, {
+            message: isEn
+                ? (isBatch
+                    ? `✏️ Send a custom filename prefix (files will be numbered like prefix-01.mp4), send "default" to keep original names, or "cancel".`
+                    : `✏️ Send a custom filename (original extension is kept), send "default" to keep original name, or "cancel".`)
+                : (isBatch
+                    ? `✏️ 请直接发送自定义文件名前缀（自动编号，例如发送「水冰月」将保存为 水冰月-01.mp4），发送“默认”恢复原文件名，发送“取消”保持不变。`
+                    : `✏️ 请直接发送自定义文件名（自动保留原扩展名，例如发送「第1集」将保存为 第1集.mp4），发送“默认”恢复原文件名，发送“取消”保持不变。`),
+            parseMode: false,
+        }).catch(() => undefined);
+        return;
+    }
+
+    if (action === 'back') {
+        session.pendingDownload = undefined;
+        await client!.invoke(new Api.messages.SetBotCallbackAnswer({ queryId: update.queryId })).catch(() => undefined);
+        await refreshMenu();
         return;
     }
 
@@ -686,19 +762,49 @@ async function handleGlobalSearchCallback(update: Api.UpdateBotCallbackQuery, da
     }
 
     const pageItems = getBotSearchPageItems(session);
-    const targets = action === 'all'
-        ? pageItems.filter(item => !session.queuedIds.has(item.id))
-        : (() => {
-            const idx = Number(match[3]);
-            const picked = pageItems[idx];
-            return picked && !session.queuedIds.has(picked.id) ? [picked] : [];
-        })();
+    if (action !== 'confirm') {
+        const candidateTargets = action === 'all'
+            ? pageItems.filter(item => !session.queuedIds.has(item.id))
+            : (() => {
+                const idx = Number(match[3]);
+                const picked = pageItems[idx];
+                return picked && !session.queuedIds.has(picked.id) ? [picked] : [];
+            })();
+
+        if (candidateTargets.length === 0) {
+            await client!.invoke(new Api.messages.SetBotCallbackAnswer({
+                queryId: update.queryId,
+                message: isEn ? 'Already queued for download' : '已在下载队列中',
+            })).catch(() => undefined);
+            return;
+        }
+
+        session.pendingDownload = {
+            mode: action === 'all' ? 'all' : 'single',
+            itemIds: candidateTargets.map(item => item.id),
+        };
+        await client!.invoke(new Api.messages.SetBotCallbackAnswer({
+            queryId: update.queryId,
+            message: isEn ? 'Confirm folder & filename to start' : '请确认保存目录与文件名后开始下载',
+        })).catch(() => undefined);
+        await refreshMenu();
+        return;
+    }
+
+    const byId = new Map(session.items.map(item => [item.id, item]));
+    const targets = (session.pendingDownload?.itemIds || [])
+        .map(id => byId.get(id))
+        .filter((item): item is TelegramChannelVideoSearchItem => Boolean(item) && !session.queuedIds.has(item!.id));
+    session.pendingDownload = undefined;
+    const customFileName = session.customFileName;
+    session.customFileName = undefined;
 
     if (targets.length === 0) {
         await client!.invoke(new Api.messages.SetBotCallbackAnswer({
             queryId: update.queryId,
             message: isEn ? 'Already queued for download' : '已在下载队列中',
         })).catch(() => undefined);
+        await refreshMenu();
         return;
     }
 
@@ -716,8 +822,6 @@ async function handleGlobalSearchCallback(update: Api.UpdateBotCallbackQuery, da
         ? storageManager.getTarget(selectedTarget.provider, selectedTarget.accountId)
         : storageManager.getActiveTarget();
 
-    const postCandidates = targets.filter(item => item.size <= 0);
-    const directTargets = targets.filter(item => item.size > 0);
     const syntheticMessage = {
         id: Number(update.msgId),
         chatId: chatIdStr,
@@ -725,6 +829,49 @@ async function handleGlobalSearchCallback(update: Api.UpdateBotCallbackQuery, da
         senderId: update.userId,
         reply: async (params: any) => client!.sendMessage(update.peer, params),
     } as unknown as Api.Message;
+
+    if (customFileName) {
+        let queuedCount = 0;
+        const errors: string[] = [];
+        for (let idx = 0; idx < targets.length; idx += 1) {
+            const item = targets[idx];
+            const itemName = targets.length > 1
+                ? `${customFileName}-${String(idx + 1).padStart(2, '0')}`
+                : customFileName;
+            try {
+                await downloadMessageLink(
+                    syntheticMessage,
+                    senderId,
+                    { source: item.source, messageId: item.messageId, folderName: session.folder, fileName: itemName },
+                    locale,
+                    item.size <= 0 && targets.length === 1,
+                    { target: storageTarget, baseFolder },
+                );
+                session.queuedIds.add(item.id);
+                queuedCount += 1;
+            } catch (error) {
+                errors.push(`${item.source}: ${error instanceof Error ? error.message : String(error)}`);
+            }
+        }
+        await refreshMenu();
+        if (queuedCount > 0) {
+            await client!.sendMessage(update.peer, {
+                message: isEn
+                    ? `✅ Started ${queuedCount} download(s)\n📁 Folder: ${folderOverride}\n📝 Name: ${customFileName}`
+                    : `✅ 已提交 ${queuedCount} 个下载任务\n📁 保存目录：${folderOverride}\n📝 文件命名：${customFileName}`,
+                parseMode: false,
+            }).catch(() => undefined);
+        } else if (errors.length > 0) {
+            await client!.sendMessage(update.peer, {
+                message: isEn ? `❌ Failed to queue download: ${errors[0]}` : `❌ 加入下载队列失败：${errors[0]}`,
+                parseMode: false,
+            }).catch(() => undefined);
+        }
+        return;
+    }
+
+    const postCandidates = targets.filter(item => item.size <= 0);
+    const directTargets = targets.filter(item => item.size > 0);
 
     if (postCandidates.length === 1 && directTargets.length === 0) {
         const post = postCandidates[0];
@@ -2576,6 +2723,7 @@ export async function initTelegramBot(credentialsOverride?: TelegramBotCredentia
                     }
                     if (await applyPendingBotSearchQueryInput(message, senderId, text)) return;
                     if (await applyPendingBotSearchFolderInput(message, senderId, text)) return;
+                    if (await applyPendingBotSearchFileNameInput(message, senderId, text)) return;
                     try {
                         if (await applyPendingTelegramFileMutation(message, senderId, text)) return;
                     } catch (error) {
