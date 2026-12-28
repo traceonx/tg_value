@@ -92,6 +92,24 @@ test('bot search sessions isolate scopes, paginate 5 per page, and mark queued b
     assert.equal(store.consumePendingSearchQuery('chat:1'), true);
     assert.equal(store.consumePendingSearchQuery('chat:1'), false);
 
+    // Confirmation view shows folder, filename rule, and confirm/rename/back buttons
+    session.pendingDownload = { mode: 'all', itemIds: ['@demo:2', '@demo:3'] };
+    const confirmView = buildBotSearchPageView(session);
+    assert.match(confirmView.message, /确认下载（共 2 项）/);
+    assert.match(confirmView.message, /保存目录：4K素材/);
+    assert.match(confirmView.message, /保留原文件名/);
+    assert.equal(confirmView.buttons?.rows.length, 2);
+    assert.equal((confirmView.buttons?.rows[0].buttons[0] as any).text, '✅ 立即开始下载');
+    assert.equal((confirmView.buttons?.rows[1].buttons[1] as any).text, '✏️ 自定义文件名');
+
+    session.customFileName = '水冰月';
+    const renamedView = buildBotSearchPageView(session);
+    assert.match(renamedView.message, /自定义前缀「水冰月」/);
+
+    store.setPendingFileNameInput('chat:1', session.token);
+    assert.equal(store.consumePendingFileNameInput('chat:1')?.token, session.token);
+    assert.equal(store.consumePendingFileNameInput('chat:1'), null);
+
     // Expires after 15 minutes
     now += 15 * 60_000;
     assert.equal(store.get(session.token, 'chat:1'), null);

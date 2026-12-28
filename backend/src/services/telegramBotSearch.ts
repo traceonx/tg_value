@@ -34,11 +34,18 @@ export function buildBotSearchShortcutKeyboard(locale: TelegramLocale = DEFAULT_
     });
 }
 
+export interface BotSearchPendingDownload {
+    mode: 'all' | 'single';
+    itemIds: string[];
+}
+
 export interface BotSearchSession {
     token: string;
     scope: string;
     query: string;
     folder: string;
+    customFileName?: string;
+    pendingDownload?: BotSearchPendingDownload;
     items: TelegramChannelVideoSearchItem[];
     nextCursors: Record<string, TelegramGlobalSearchCursor>;
     hasMore: boolean;
@@ -53,6 +60,7 @@ export interface BotSearchSession {
 export class TelegramBotSearchSessions {
     private sessions = new Map<string, BotSearchSession>();
     private pendingFolderInputs = new Map<string, { token: string; expiresAt: number }>();
+    private pendingFileNameInputs = new Map<string, { token: string; expiresAt: number }>();
     private pendingSearchQueries = new Map<string, number>();
     constructor(private now = Date.now) {}
 
@@ -65,6 +73,11 @@ export class TelegramBotSearchSessions {
                 this.pendingFolderInputs.delete(scope);
             }
         }
+        for (const [scope, pending] of this.pendingFileNameInputs) {
+            if (pending.expiresAt <= now || !this.sessions.has(pending.token)) {
+                this.pendingFileNameInputs.delete(scope);
+            }
+        }
         for (const [scope, expiresAt] of this.pendingSearchQueries) {
             if (expiresAt <= now) this.pendingSearchQueries.delete(scope);
         }
@@ -74,6 +87,7 @@ export class TelegramBotSearchSessions {
         const now = this.now();
         this.prune(now);
         this.pendingFolderInputs.delete(scope);
+        this.pendingFileNameInputs.delete(scope);
         this.pendingSearchQueries.set(scope, now + SEARCH_PROMPT_TTL_MS);
     }
 
@@ -131,6 +145,7 @@ export class TelegramBotSearchSessions {
     setPendingFolderInput(scope: string, token: string): void {
         const now = this.now();
         this.prune(now);
+        this.pendingFileNameInputs.delete(scope);
         this.pendingFolderInputs.set(scope, { token, expiresAt: now + SESSION_TTL_MS });
     }
 
@@ -145,6 +160,26 @@ export class TelegramBotSearchSessions {
 
     clearPendingFolderInput(scope: string): void {
         this.pendingFolderInputs.delete(scope);
+    }
+
+    setPendingFileNameInput(scope: string, token: string): void {
+        const now = this.now();
+        this.prune(now);
+        this.pendingFolderInputs.delete(scope);
+        this.pendingFileNameInputs.set(scope, { token, expiresAt: now + SESSION_TTL_MS });
+    }
+
+    consumePendingFileNameInput(scope: string): BotSearchSession | null {
+        const now = this.now();
+        this.prune(now);
+        const pending = this.pendingFileNameInputs.get(scope);
+        if (!pending) return null;
+        this.pendingFileNameInputs.delete(scope);
+        return this.get(pending.token, scope);
+    }
+
+    clearPendingFileNameInput(scope: string): void {
+        this.pendingFileNameInputs.delete(scope);
     }
 
     appendPage(
@@ -199,6 +234,58 @@ export function buildBotSearchPageView(
     locale: TelegramLocale = DEFAULT_LOCALE,
 ): { message: string; buttons?: Api.ReplyInlineMarkup } {
     const isEn = locale === 'en';
+    if (session.pendingDownload) {
+        const byId = new Map(session.items.map(item => [item.id, item]));
+        const selected = session.pendingDownload.itemIds
+            .map(id => byId.get(id))
+            .filter((item): item is TelegramChannelVideoSearchItem => Boolean(item) && !session.queuedIds.has(item!.id));
+        if (selected.length > 0) {
+            const isBatch = selected.length > 1;
+            const title = isEn
+                ? (isBatch ? `📦 Confirm download (${selected.length} items)` : '📄 Confirm download')
+                : (isBatch ? `📦 确认下载（共 ${selected.length} 项）` : '📄 确认下载');
+            const folderLine = isEn ? `📁 Save folder: ${session.folder}` : `📁 保存目录：${session.folder}`;
+            const namingLine = session.customFileName
+                ? (isEn
+                    ? (isBatch ? `📝 File naming: prefix "${session.customFileName}" (auto-numbered)` : `📝 File name: ${session.customFileName}`)
+                    : (isBatch ? `📝 文件命名：自定义前缀「${session.customFileName}」（自动编号）` : `📝 文件命名：${session.customFileName}`))
+                : (isEn ? '📝 File naming: Keep original filename' : '📝 文件命名：保留原文件名');
+            const lines: string[] = [title, folderLine, namingLine, ''];
+            selected.forEach((item, index) => {
+                const meta = [formatBotSearchBytes(item.size), formatBotSearchDuration(item.duration)].filter(Boolean).join(' · ');
+                lines.push(`${index + 1}. ${item.fileName}${meta ? ` (${meta})` : ''}`);
+            });
+            const rows: Api.KeyboardButtonRow[] = [
+                new Api.KeyboardButtonRow({
+                    buttons: [
+                        new Api.KeyboardButtonCallback({
+                            text: isEn ? '✅ Start download' : '✅ 立即开始下载',
+                            data: Buffer.from(`gsearch_${session.token}_confirm`),
+                        }),
+                        new Api.KeyboardButtonCallback({
+                            text: isEn ? '↩️ Back' : '↩️ 返回列表',
+                            data: Buffer.from(`gsearch_${session.token}_back`),
+                        }),
+                    ],
+                }),
+                new Api.KeyboardButtonRow({
+                    buttons: [
+                        new Api.KeyboardButtonCallback({
+                            text: isEn ? '📁 Change folder' : '📁 修改目录',
+                            data: Buffer.from(`gsearch_${session.token}_folder`),
+                        }),
+                        new Api.KeyboardButtonCallback({
+                            text: isEn ? '✏️ Custom filename' : '✏️ 自定义文件名',
+                            data: Buffer.from(`gsearch_${session.token}_rename`),
+                        }),
+                    ],
+                }),
+            ];
+            return { message: lines.join('\n'), buttons: new Api.ReplyInlineMarkup({ rows }) };
+        }
+        session.pendingDownload = undefined;
+    }
+
     const totalPages = Math.max(1, Math.ceil(session.items.length / BOT_SEARCH_PAGE_SIZE));
     const page = Math.max(0, Math.min(session.page, totalPages - 1));
     session.page = page;
