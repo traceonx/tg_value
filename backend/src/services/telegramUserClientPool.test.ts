@@ -290,3 +290,39 @@ test('initialization connects enabled accounts in parallel', async () => {
     await pool.initialize({ apiId: 1, apiHash: 'hash' });
     assert.equal(peak, 2);
 });
+
+test('ensureAccountConnected waits for in-flight initialization and reconnects previously failed accounts on demand', async () => {
+    let failFirst = true;
+    let connectCalls = 0;
+    let releaseInit!: () => void;
+    const initGate = new Promise<void>(resolve => { releaseInit = resolve; });
+    const rows = [account('acc-1')];
+    const pool = createPool(rows, (_session, _credentials, accountId) => ({
+        connected: false,
+        async connect() {
+            connectCalls += 1;
+            if (connectCalls === 1) await initGate;
+            this.connected = true;
+        },
+        async checkAuthorization() { return true; },
+        async getMe() {
+            if (failFirst) {
+                failFirst = false;
+                throw new Error('TEMPORARY_NETWORK_ERROR');
+            }
+            return { id: accountId };
+        },
+        async disconnect() { this.connected = false; },
+        async destroy() {},
+    }));
+
+    const initPromise = pool.initialize({ apiId: 1, apiHash: 'hash' });
+    // Calling ensureAccountConnected while initialization is still in flight should wait, then reconnect on demand.
+    const ensurePromise = pool.ensureAccountConnected('acc-1', 5_000);
+    releaseInit();
+    await initPromise;
+    const client = await ensurePromise;
+    assert.ok(client);
+    assert.equal(connectCalls, 2);
+    assert.equal(pool.getAccountClient('acc-1'), client);
+});

@@ -68,7 +68,7 @@ export interface TelegramLeasedSearchAccount {
 
 export interface TelegramGlobalSearchDeps {
     listEnabledAccounts(): Promise<TelegramUserAccountRecord[]>;
-    acquireAccount(accountId: string): TelegramLeasedSearchAccount | null;
+    acquireAccount(accountId: string): TelegramLeasedSearchAccount | null | Promise<TelegramLeasedSearchAccount | null>;
     stopAccountForError(accountId: string, error: unknown): Promise<void>;
     now?: () => number;
 }
@@ -203,13 +203,13 @@ export async function searchTelegramChannelVideosWithDeps(
             continue;
         }
 
-        const leased = deps.acquireAccount(account.id);
+        const leased = await deps.acquireAccount(account.id);
         if (!leased) {
             warnings.push({
                 accountId: account.id,
                 accountLabel,
-                reason: 'busy',
-                message: '账号未连接或当前连接已满，已跳过',
+                reason: 'offline',
+                message: '账号正在连接或暂时离线，已跳过（请稍后重试）',
             });
             continue;
         }
@@ -393,12 +393,16 @@ export async function searchTelegramChannelVideos(
 ): Promise<TelegramGlobalVideoSearchResult> {
     return searchTelegramChannelVideosWithDeps(request, {
         listEnabledAccounts: () => telegramAccountRepository.listEnabledAccounts(),
-        acquireAccount: accountId => {
+        acquireAccount: async accountId => {
             const leased = telegramUserClientPool.acquireAccount(accountId);
             if (leased) return leased;
             const client = telegramUserClientPool.getAccountClient(accountId);
-            if (!client) return null;
-            return { accountId, client, release: () => undefined };
+            if (client) return { accountId, client, release: () => undefined };
+            const connectedClient = await telegramUserClientPool.ensureAccountConnected(accountId, 15_000);
+            if (!connectedClient) return null;
+            const leasedAfterConnect = telegramUserClientPool.acquireAccount(accountId);
+            if (leasedAfterConnect) return leasedAfterConnect;
+            return { accountId, client: connectedClient, release: () => undefined };
         },
         stopAccountForError: (accountId, error) => stopTelegramAccountForError(accountId, error),
     });
