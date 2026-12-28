@@ -1,4 +1,4 @@
-import type { DownloadTaskGroupSnapshot } from './downloadTaskQueue.js';
+import type { DownloadTaskActiveFileSnapshot, DownloadTaskGroupSnapshot } from './downloadTaskQueue.js';
 import type { TransferTaskRecord } from './transferTasks.js';
 import { telegramChannelJobTaskState } from './unifiedTaskMapper.js';
 import { DEFAULT_LOCALE, TELEGRAM_LOCALES, formatBytes, formatDate, t, type TelegramLocale } from '../i18n/telegram.js';
@@ -14,6 +14,8 @@ export type TaskCenterProtection = {
     retryAt?: string;
     recheckMs?: number;
 };
+
+export type TaskCenterActiveFile = DownloadTaskActiveFileSnapshot;
 
 export interface TaskCenterItem {
     sourceType: TaskCenterSourceType;
@@ -31,6 +33,7 @@ export interface TaskCenterItem {
     downloadedBytes?: number;
     totalBytes?: number;
     speedBytesPerSec?: number;
+    activeFiles?: TaskCenterActiveFile[];
     currentFileName?: string;
     chatId?: string;
     userId?: number;
@@ -145,6 +148,53 @@ function formatAge(timestamp: number, now: number, locale: TelegramLocale): stri
     return t(locale, 'taskCenter.age.days', { count: Math.floor(hours / 24) });
 }
 
+function renderProgressBar(percent: number): string {
+    const clamped = Math.max(0, Math.min(100, percent));
+    const filled = Math.round(clamped / 10);
+    return `${'■'.repeat(filled)}${'□'.repeat(10 - filled)}`;
+}
+
+function formatEta(seconds: number): string {
+    const safe = Math.max(0, Math.floor(seconds));
+    const hours = Math.floor(safe / 3600);
+    const minutes = Math.floor((safe % 3600) / 60);
+    const secs = safe % 60;
+    return [hours, minutes, secs].map(part => String(part).padStart(2, '0')).join(':');
+}
+
+function renderActiveFileProgressLines(files: TaskCenterActiveFile[] | undefined, locale: TelegramLocale, maxFiles = 3): string[] {
+    if (!files || files.length === 0) return [];
+    const lines: string[] = [];
+    const shown = files.slice(0, maxFiles);
+    for (const file of shown) {
+        const name = shortText(file.fileName, 36);
+        lines.push(`   📄 ${markdownText(name)}`);
+        if (file.totalBytes > 0) {
+            const downloaded = Math.max(0, Math.min(file.totalBytes, file.downloadedBytes || 0));
+            const pct = (downloaded / file.totalBytes) * 100;
+            const pctText = pct > 0 && pct < 100 ? pct.toFixed(1).replace(/\.0$/, '') : String(Math.round(pct));
+            lines.push(`   📊 ${renderProgressBar(pct)} ${pctText}%`);
+            lines.push(`   💾 ${markdownText(formatBytes(downloaded, locale))} / ${markdownText(formatBytes(file.totalBytes, locale))}`);
+        } else if (file.downloadedBytes > 0) {
+            lines.push(`   💾 ${markdownText(formatBytes(file.downloadedBytes, locale))}`);
+        }
+        const metaParts: string[] = [];
+        if (file.speedBytesPerSec && file.speedBytesPerSec > 0) {
+            metaParts.push(`⚡ ${markdownText(formatBytes(file.speedBytesPerSec, locale))}/s`);
+        }
+        if (file.etaSeconds !== undefined && Number.isFinite(file.etaSeconds) && file.etaSeconds > 0) {
+            metaParts.push(`⏳ ${formatEta(file.etaSeconds)}`);
+        }
+        if (metaParts.length > 0) {
+            lines.push(`   ${metaParts.join(' · ')}`);
+        }
+    }
+    if (files.length > shown.length) {
+        lines.push(`   … +${files.length - shown.length}`);
+    }
+    return lines;
+}
+
 function progressLine(item: TaskCenterItem, locale: TelegramLocale): string {
     const finished = Math.min(item.total, item.completed + item.failed + item.skipped);
     const parts = [`${finished}/${item.total}`];
@@ -205,6 +255,7 @@ export function buildTaskCenterPage(
             ? t(locale, 'taskCenter.item.current', { kind: kindLabel(item.kind, locale), progress: progressLine(item, locale), file: shortText(item.currentFileName, 24) })
             : t(locale, 'taskCenter.item.state', { kind: kindLabel(item.kind, locale), progress: progressLine(item, locale), state: meta.label });
         lines.push('', `${page * pageSize + index + 1}. ${meta.icon} **${markdownText(shortText(item.title, 42))}**`, `   ${markdownText(secondary)}`);
+        lines.push(...renderActiveFileProgressLines(item.activeFiles, locale, 3));
     });
     if (items.length > 0) lines.push('', t(locale, 'taskCenter.openHint'));
 
@@ -241,6 +292,7 @@ export function buildTaskCenterDetail(
         t(locale, 'taskCenter.detail.type', { value: kindLabel(item.kind, locale) }),
         ...(source ? [t(locale, 'taskCenter.detail.source', { value: markdownText(source) })] : []),
         t(locale, 'taskCenter.detail.progress', { value: markdownText(progressLine(item, locale)) }),
+        ...renderActiveFileProgressLines(item.activeFiles, locale, 6),
         ...(currentFileName ? [t(locale, 'taskCenter.detail.currentFile', { value: markdownText(currentFileName) })] : []),
         ...(targetFolder ? [t(locale, 'taskCenter.detail.targetFolder', { value: markdownText(targetFolder) })] : []),
         ...(reason ? [t(locale, 'taskCenter.detail.reason', { value: markdownText(reason) })] : []),
@@ -352,6 +404,7 @@ export function ordinaryTaskCenterItem(group: DownloadTaskGroupSnapshot): TaskCe
         downloadedBytes: group.downloadedBytes,
         totalBytes: group.totalBytes,
         speedBytesPerSec: group.speedBytesPerSec,
+        activeFiles: group.activeFiles,
         currentFileName: group.currentFileName,
         chatId: group.chatId,
         userId: group.userId,

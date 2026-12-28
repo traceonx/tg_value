@@ -78,6 +78,7 @@ export type TelegramUserActivationReason = 'login_complete' | 'explicit_enable';
 
 export class TelegramUserClientPool<C extends TelegramPooledClient = TelegramPooledClient> {
     private readonly entries = new Map<string, PoolEntry<C>>();
+    private readonly pendingAccountConnects = new Map<string, Promise<void>>();
     private credentials: TelegramPoolCredentials | null = null;
     private initializationTail: Promise<void> = Promise.resolve();
 
@@ -103,6 +104,72 @@ export class TelegramUserClientPool<C extends TelegramPooledClient = TelegramPoo
     async refresh(): Promise<void> {
         if (!this.credentials) return;
         await this.initialize(this.credentials);
+    }
+
+    async waitForReady(timeoutMs = 15_000): Promise<boolean> {
+        const safeTimeout = Math.max(0, Math.floor(timeoutMs));
+        if (safeTimeout === 0) return true;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+            return await Promise.race([
+                this.initializationTail.then(() => true, () => true),
+                new Promise<boolean>(resolve => {
+                    timer = setTimeout(() => resolve(false), safeTimeout);
+                    timer.unref?.();
+                }),
+            ]);
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
+    }
+
+    async ensureAccountConnected(accountId: string, timeoutMs = 15_000): Promise<C | null> {
+        const existing = this.getAccountClient(accountId);
+        if (existing) return existing;
+
+        const deadline = Date.now() + Math.max(0, Math.floor(timeoutMs));
+        await this.waitForReady(Math.max(0, deadline - Date.now()));
+        const afterInit = this.getAccountClient(accountId);
+        if (afterInit) return afterInit;
+
+        if (!this.credentials) return null;
+
+        let connectPromise = this.pendingAccountConnects.get(accountId);
+        if (!connectPromise) {
+            connectPromise = (async () => {
+                const account = await this.deps.repository.getAccount(accountId);
+                if (!account || !account.enabled) return;
+                if (account.healthState === 'session_expired' && account.lastError !== 'SESSION_EXPIRED') return;
+                if (account.cooldownUntil && new Date(account.cooldownUntil).getTime() > Date.now()) return;
+                const staleEntry = this.entries.get(accountId);
+                if (staleEntry && staleEntry.client.connected === false) {
+                    this.entries.delete(accountId);
+                    await this.closeClient(staleEntry.client);
+                }
+                await this.connectAccount(account);
+            })().finally(() => {
+                if (this.pendingAccountConnects.get(accountId) === connectPromise) {
+                    this.pendingAccountConnects.delete(accountId);
+                }
+            });
+            this.pendingAccountConnects.set(accountId, connectPromise);
+        }
+
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) return this.getAccountClient(accountId);
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+            await Promise.race([
+                connectPromise.catch(() => undefined),
+                new Promise<void>(resolve => {
+                    timer = setTimeout(resolve, remaining);
+                    timer.unref?.();
+                }),
+            ]);
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
+        return this.getAccountClient(accountId);
     }
 
     async deactivateAccount(accountId: string): Promise<void> {

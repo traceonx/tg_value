@@ -2007,7 +2007,7 @@ async function processFileUpload(
         file.error = '用户取消任务';
         syncFileView(file);
     };
-    return downloadQueue.add(groupId, taskDisplayName, queueTask, file.size || 0, onPendingCancelled);
+    return downloadQueue.add(groupId, taskDisplayName, queueTask, file.size || getEstimatedFileSize(file.message) || 0, onPendingCancelled);
 }
 
 // 处理批量文件上传队列

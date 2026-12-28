@@ -245,3 +245,27 @@ test('searchTelegramChannelVideosWithDeps falls back to per-channel messages.Sea
     assert.equal(result.items[0].fileName, 'Curiosity_EP04.mp4');
     assert.equal(result.items[0].channelTitle, '动漫二次元管理局');
 });
+
+test('searchTelegramChannelVideosWithDeps supports async acquireAccount (waiting for account reconnect)', async () => {
+    const accounts = [makeAccount({ id: 'acc-1', displayName: '主号', username: 'main_user' })];
+    const result = await searchTelegramChannelVideosWithDeps({ query: '水冰月' }, {
+        listEnabledAccounts: async () => accounts,
+        acquireAccount: async (accountId) => {
+            await new Promise(resolve => setTimeout(resolve, 5));
+            return {
+                accountId,
+                client: {
+                    invoke: async () => ({
+                        chats: [{ id: bigInt(6006), title: '资源频道', username: 'lspyanxi', broadcast: true }],
+                        messages: [makeVideoMessage(14162, 6006, 1700003000, 'video.mp4', 4096, 120, '#水冰月')],
+                    }),
+                },
+                release: () => undefined,
+            };
+        },
+        stopAccountForError: async () => undefined,
+    });
+    assert.equal(result.warnings.length, 0);
+    assert.equal(result.items.length, 1);
+    assert.equal(result.items[0].source, '@lspyanxi');
+});

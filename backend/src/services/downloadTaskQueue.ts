@@ -37,6 +37,14 @@ export interface DownloadTaskSystemPause {
     blockerCount?: number;
 }
 
+export interface DownloadTaskActiveFileSnapshot {
+    fileName: string;
+    downloadedBytes: number;
+    totalBytes: number;
+    speedBytesPerSec?: number;
+    etaSeconds?: number;
+}
+
 export interface DownloadTaskGroupSnapshot extends DownloadTaskGroupInput {
     state: DownloadTaskGroupState;
     total: number;
@@ -49,6 +57,7 @@ export interface DownloadTaskGroupSnapshot extends DownloadTaskGroupInput {
     downloadedBytes?: number;
     totalBytes?: number;
     speedBytesPerSec?: number;
+    activeFiles?: DownloadTaskActiveFileSnapshot[];
     reason?: string;
     systemPause?: DownloadTaskSystemPause;
     createdAt: number;
@@ -834,12 +843,30 @@ export class DownloadTaskQueue {
         const activeTotal = activeTasks.reduce((sum, task) => sum + (task.totalSize || 0), 0);
         const now = Date.now();
         let speedBytesPerSec = 0;
-        for (const task of activeTasks) {
-            if (task.downloadedSize && task.startTime) {
+        const activeFiles: DownloadTaskActiveFileSnapshot[] = activeTasks.map(task => {
+            const downloadedBytes = Math.max(0, task.downloadedSize || 0);
+            const totalBytes = Math.max(0, task.totalSize || 0);
+            let fileSpeed: number | undefined;
+            let etaSeconds: number | undefined;
+            if (downloadedBytes > 0 && task.startTime) {
                 const elapsedSec = (now - task.startTime) / 1000;
-                if (elapsedSec >= 0.5) speedBytesPerSec += task.downloadedSize / elapsedSec;
+                if (elapsedSec >= 0.5) {
+                    const rate = downloadedBytes / elapsedSec;
+                    speedBytesPerSec += rate;
+                    fileSpeed = Math.round(rate);
+                    if (totalBytes > downloadedBytes && fileSpeed > 0) {
+                        etaSeconds = Math.ceil((totalBytes - downloadedBytes) / fileSpeed);
+                    }
+                }
             }
-        }
+            return {
+                fileName: task.fileName,
+                downloadedBytes,
+                totalBytes,
+                ...(fileSpeed && fileSpeed > 0 ? { speedBytesPerSec: fileSpeed } : {}),
+                ...(etaSeconds !== undefined && Number.isFinite(etaSeconds) ? { etaSeconds } : {}),
+            };
+        });
         return {
             id: group.id,
             kind: group.kind,
@@ -862,6 +889,7 @@ export class DownloadTaskQueue {
             currentFileName: activeTasks[0]?.fileName,
             ...(activeTotal > 0 ? { downloadedBytes: activeDownloaded, totalBytes: activeTotal } : {}),
             ...(speedBytesPerSec > 0 ? { speedBytesPerSec: Math.round(speedBytesPerSec) } : {}),
+            ...(activeFiles.length > 0 ? { activeFiles } : {}),
             reason: this.systemPause
                 ? this.systemPause.reason
                 : state === 'paused' && (scopedPause || this.userPaused)
