@@ -521,6 +521,13 @@ function testShowsLiveByteProgressAndSpeedInTaskCenter() {
         downloadedBytes: 50 * 1024 * 1024,
         totalBytes: 100 * 1024 * 1024,
         speedBytesPerSec: 2 * 1024 * 1024,
+        activeFiles: [{
+            fileName: 'video.mp4',
+            downloadedBytes: 50 * 1024 * 1024,
+            totalBytes: 100 * 1024 * 1024,
+            speedBytesPerSec: 2 * 1024 * 1024,
+            etaSeconds: 25,
+        }],
         createdAt: now - 30_000,
         updatedAt: now - 1_000,
     })!;
@@ -529,8 +536,12 @@ function testShowsLiveByteProgressAndSpeedInTaskCenter() {
     assert.match(page.text, /0\/1 · 50%/);
     assert.match(page.text, /50 MB \/ 100 MB/);
     assert.match(page.text, /2 MB\/s/);
+    assert.match(page.text, /📊 ■■■■■□□□□□ 50%/);
+    assert.match(page.text, /💾 50 MB \/ 100 MB/);
+    assert.match(page.text, /⚡ 2 MB\/s · ⏳ 00:00:25/);
     const detail = buildTaskCenterDetail(runningItem, 0, { now });
     assert.match(detail.text, /0\/1 · 50%/);
+    assert.match(detail.text, /📊 ■■■■■□□□□□ 50%/);
     assert.match(detail.text, /50 MB \/ 100 MB/);
 }
 

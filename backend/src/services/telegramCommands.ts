@@ -1351,6 +1351,9 @@ function mergeChannelExecutionState(item: TaskCenterItem | null, row: any): Task
     if (executionGroup.speedBytesPerSec && executionGroup.speedBytesPerSec > 0) {
         item.speedBytesPerSec = executionGroup.speedBytesPerSec;
     }
+    if (executionGroup.activeFiles?.length) {
+        item.activeFiles = executionGroup.activeFiles;
+    }
     if (row.status === 'paused') item.state = executionGroup.active > 0 ? 'pausing' : 'paused';
     return item;
 }
