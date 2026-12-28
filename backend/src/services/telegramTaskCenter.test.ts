@@ -509,6 +509,7 @@ function testShowsLiveByteProgressAndSpeedInTaskCenter() {
         id: 'c123456789ab',
         kind: 'channel',
         title: '@lspyanxi',
+        chatId: '42',
         state: 'running',
         total: 1,
         active: 1,
