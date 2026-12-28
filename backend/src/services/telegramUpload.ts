@@ -19,6 +19,7 @@ import { runTelegramDownloadWorkers } from './telegramDownloadWorkers.js';
 import { telegramDownloadFileName } from './telegramMessageLink.js';
 import { TransferProgressTracker, type TransferProgressSample } from '../utils/telegramTransferProgress.js';
 import { resolveTelegramCommentLink } from './telegramCommentLink.js';
+import { expandTelegramMediaGroupMessages, type TelegramMediaGroupExpandMode } from './telegramMediaGroup.js';
 import { getSetting } from '../utils/settings.js';
 import { getTelegramProgressIntervalMs, startSharedTelegramProgress } from './telegramProgressSettings.js';
 import { isAuthenticatedAsync } from './telegramState.js';
@@ -2353,6 +2354,7 @@ export async function downloadTelegramChannelRange(
     withItemLease?: <T>(ref: TelegramDownloadMessageRef, operation: () => Promise<T>) => Promise<T>,
     fileNameOverride?: string,
     commentId?: number,
+    mediaGroupMode: TelegramMediaGroupExpandMode = 'always',
 ): Promise<{ requested: number; found: number; skipped: number; failed: number; successful: number; successfulMessageIds: number[]; failedMessageIds: number[]; skippedMessageIds: number[]; firstId: number; lastId: number }> {
     const selectedDownloadAccount = await selectTelegramDownloadAccount(String(source), { waitForCapacity: true, signal: taskSignal });
     if (selectedDownloadAccount) (selectedDownloadAccount.client as any).__tgVaultAccountId = selectedDownloadAccount.accountId;
@@ -2439,6 +2441,7 @@ export async function downloadTelegramChannelRange(
             });
         }
     } else {
+        const shouldExpandSingleLinkGroup = ids.length === 1 && mediaGroupMode !== 'none';
         for (let offset = 0; offset < ids.length; offset += TG_LARGE_TASK_SEGMENT_SIZE) {
             const scanIds = ids.slice(offset, offset + TG_LARGE_TASK_SEGMENT_SIZE);
             const scanMessages = await userClient.getMessages(sourceEntity as any, { ids: scanIds });
@@ -2446,20 +2449,30 @@ export async function downloadTelegramChannelRange(
             for (const sourceMessage of scanMessages) {
                 if (!sourceMessage) continue;
                 returnedIds.add(sourceMessage.id);
-                const fileInfo = extractFileInfo(sourceMessage);
-                if (!fileInfo) {
-                    skipped += 1;
-                    skippedMessageIds.push(sourceMessage.id);
-                    continue;
-                }
-                downloadableRefs.push({
-                    id: sourceMessage.id,
-                    sourceKey: sourceKeyForDownloadRef(sourceEntity),
-                    sourceEntity,
-                    persistentRef: { id: sourceMessage.id, source: sourceEntity, origin: 'channel', fileInfo },
-                    origin: 'channel',
-                    fileInfo,
-                    totalSize: getEstimatedFileSize(sourceMessage),
+                const expanded: { messages: Api.Message[]; groupedId?: string; sharedCaption?: string } = shouldExpandSingleLinkGroup && sourceMessage instanceof Api.Message
+                    ? await expandTelegramMediaGroupMessages(userClient, sourceEntity as any, sourceMessage, mediaGroupMode)
+                    : { messages: [sourceMessage as Api.Message] };
+                const isAlbum = expanded.messages.length > 1;
+                expanded.messages.forEach((candidateMessage, groupIdx) => {
+                    const fileInfo = extractFileInfo(candidateMessage);
+                    if (!fileInfo) {
+                        skipped += 1;
+                        skippedMessageIds.push(candidateMessage.id);
+                        return;
+                    }
+                    downloadableRefs.push({
+                        id: candidateMessage.id,
+                        sourceKey: sourceKeyForDownloadRef(sourceEntity),
+                        sourceEntity,
+                        persistentRef: { id: candidateMessage.id, source: sourceEntity, origin: 'channel', fileInfo },
+                        origin: 'channel',
+                        fileInfo,
+                        totalSize: getEstimatedFileSize(candidateMessage),
+                        message: candidateMessage,
+                        ...(expanded.groupedId ? { groupedId: expanded.groupedId } : {}),
+                        ...(expanded.sharedCaption ? { sharedCaption: expanded.sharedCaption } : {}),
+                        ...(isAlbum ? { groupIndex: groupIdx + 1, groupSize: expanded.messages.length } : {}),
+                    });
                 });
             }
             for (const requestedId of scanIds) {
@@ -2514,8 +2527,14 @@ export async function downloadTelegramChannelRange(
             baseFolder: taskFolderOverride ?? null,
         }).catch(() => undefined);
     }
-    const views = new Map(downloadableRefs.map(item => [item.sourceKey + ':' + item.id, {
-        fileName: telegramDownloadFileName(fileNameOverride, item.fileInfo.fileName), typeEmoji: '📄', phase: 'queued' as ConsolidatedUploadFile['phase'],
+    const resolveItemFileNameOverride = (item: DownloadableMessageRef, index: number): string | undefined => {
+        if (fileNameOverride === undefined || downloadableRefs.length <= 1) return fileNameOverride;
+        const extension = path.extname(fileNameOverride);
+        const stem = extension ? fileNameOverride.slice(0, -extension.length) : fileNameOverride;
+        return `${stem}-${item.groupIndex ?? (index + 1)}${extension}`;
+    };
+    const views = new Map(downloadableRefs.map((item, index) => [item.sourceKey + ':' + item.id, {
+        fileName: telegramDownloadFileName(resolveItemFileNameOverride(item, index), item.fileInfo.fileName), typeEmoji: '📄', phase: 'queued' as ConsolidatedUploadFile['phase'],
         total: item.totalSize, startedAt: Date.now(),
     } as ConsolidatedUploadFile]));
     if (downloadableRefs.length > 0) {
@@ -2610,7 +2629,7 @@ export async function downloadTelegramChannelRange(
             segmentMessagesBySource.set(sourceKey, preloadedMessageById);
         }
 
-        await Promise.all(segment.map(async (item) => {
+        await Promise.all(segment.map(async (item, segmentIndex) => {
             if (getExecutionControlState) {
                 const controlState = await getExecutionControlState();
                 if (controlState !== 'run') {
@@ -2625,7 +2644,7 @@ export async function downloadTelegramChannelRange(
                 }
             }
             const { mimeType } = item.fileInfo;
-            const fileName = telegramDownloadFileName(fileNameOverride, item.fileInfo.fileName);
+            const fileName = telegramDownloadFileName(resolveItemFileNameOverride(item, offset + segmentIndex), item.fileInfo.fileName);
             const message = segmentMessagesBySource.get(item.sourceKey)?.get(item.id);
             if (!message) {
                 Object.assign(views.get(item.sourceKey + ':' + item.id)!, { phase: 'failed', error: '消息不存在或无法重新读取', endedAt: Date.now() });
