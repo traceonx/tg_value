@@ -1343,6 +1343,14 @@ function mergeChannelExecutionState(item: TaskCenterItem | null, row: any): Task
     item.active = executionGroup.active;
     item.pending = executionGroup.pending;
     item.currentFileName = executionGroup.currentFileName || item.currentFileName;
+    if (executionGroup.totalBytes && executionGroup.totalBytes > 0) {
+        item.downloadedBytes = executionGroup.downloadedBytes || 0;
+        item.totalBytes = executionGroup.totalBytes;
+        item.progressPercent = Math.max(0, Math.min(100, Math.round((item.downloadedBytes / item.totalBytes) * 100)));
+    }
+    if (executionGroup.speedBytesPerSec && executionGroup.speedBytesPerSec > 0) {
+        item.speedBytesPerSec = executionGroup.speedBytesPerSec;
+    }
     if (row.status === 'paused') item.state = executionGroup.active > 0 ? 'pausing' : 'paused';
     return item;
 }
