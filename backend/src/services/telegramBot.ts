@@ -4,6 +4,11 @@ import { telegramAccountStopReason } from './telegramAccountSafety.js';
 import { parseTelegramMessageLink, runTelegramMessageLinkDownload, telegramMessageLinkFolderName, telegramDownloadFileName } from './telegramMessageLink.js';
 import { scanCommentVideos, CommentVideoChoices, commentVideoMenu, commentMessageScope, commentCallbackScope, collectAllCommentVideos, commentDownloadLink } from './telegramCommentVideos.js';
 import { isTelegramSingleMediaLink, type TelegramMediaGroupExpandMode } from './telegramMediaGroup.js';
+import {
+    TelegramAlbumSelectionStore,
+    buildAlbumSelectionView,
+    scanAlbumItemsForLink,
+} from './telegramAlbumSelection.js';
 import { selectTelegramDownloadAccount, stopTelegramAccountForError } from './telegramMultiAccountRuntime.js';
 import type { TelegramMessageLink } from './telegramMessageLink.js';
 import { TelegramLinkFolderChoices, runTelegramLinkFolderChoice } from './telegramLinkFolderChoice.js';
@@ -369,6 +374,11 @@ async function handleUpdateCallback(update: Api.UpdateBotCallbackQuery, data: st
 let client: TelegramClient | null = null;
 const linkFolderChoices = new TelegramLinkFolderChoices<Api.Message>();
 const commentVideoChoices = new CommentVideoChoices<{ message: Api.Message; link: TelegramMessageLink }>();
+const albumSelectionStore = new TelegramAlbumSelectionStore<{
+    message: Api.Message;
+    link: TelegramMessageLink;
+    destination?: { target: StorageTargetSnapshot; baseFolder: string | null };
+}>();
 const botSearchSessions = new TelegramBotSearchSessions();
 
 async function promptGlobalChannelSearch(message: Api.Message, senderId: number, locale: TelegramLocale) {
@@ -1072,6 +1082,8 @@ async function recoverResumableOrdinaryTasks(activeClient: TelegramClient): Prom
                     locale,
                     false,
                     { target, baseFolder: resumeInfo.baseFolder ?? task.targetFolder ?? null },
+                    undefined,
+                    false,
                 );
             } else if (resumeInfo.kind === 'bot_messages' && Array.isArray(resumeInfo.messageIds) && resumeInfo.messageIds.length > 0) {
                 const fetched = await activeClient.getMessages(resumeInfo.chatId as any, { ids: resumeInfo.messageIds });
@@ -1087,6 +1099,205 @@ async function recoverResumableOrdinaryTasks(activeClient: TelegramClient): Prom
     }
 }
 
+async function showAlbumSelection(
+    message: Api.Message,
+    senderId: number,
+    link: TelegramMessageLink,
+    locale: TelegramLocale,
+    mediaGroupMode: TelegramMediaGroupExpandMode,
+    destination?: { target: StorageTargetSnapshot; baseFolder: string | null },
+): Promise<boolean> {
+    if (mediaGroupMode === 'none') return false;
+    await assertTelegramSourceAllowed(link.source, [], locale);
+    const folderLabel = telegramMessageLinkFolderName(link);
+    if (link.fileName !== undefined) telegramDownloadFileName(link.fileName, '');
+    const selected = await selectTelegramDownloadAccount(link.source, { waitForCapacity: true });
+    if (!selected) throw new Error(t(locale, 'channels.errors.downloaderNotReady'));
+    try {
+        const scanned = await scanAlbumItemsForLink(selected.client, link.source, link.messageId, link.commentId, mediaGroupMode);
+        if (!scanned) return false;
+        const session = albumSelectionStore.create({
+            scope: commentMessageScope(message, senderId),
+            resolvedSource: scanned.resolvedSource,
+            folderLabel,
+            caption: scanned.caption,
+            items: scanned.items,
+            context: { message, link: { ...link, folderName: folderLabel }, destination },
+        });
+        await message.reply(buildAlbumSelectionView(session, locale));
+        return true;
+    } catch (error) {
+        await stopTelegramAccountForError(selected.accountId, error).catch(() => undefined);
+        throw error;
+    } finally {
+        selected.release();
+    }
+}
+
+async function handleAlbumSelectionChoice(update: Api.UpdateBotCallbackQuery, data: string) {
+    const senderId = update.userId.toJSNumber();
+    if (!(await isAuthenticatedAsync(senderId))) {
+        await client!.invoke(new Api.messages.SetBotCallbackAnswer({ queryId: update.queryId, message: MSG.AUTH_REQUIRED, alert: true }));
+        return;
+    }
+    const locale = await getTelegramUserLocaleOrDefault(senderId);
+    const isEn = locale === 'en';
+    const match = /^ag_([a-f0-9]{16})_(all|pick|back|videos|selall|clear|confirm|cancel|t_(\d+))$/.exec(data);
+    const scope = commentCallbackScope(update);
+    const session = match ? albumSelectionStore.get(match[1], scope) : null;
+    if (!match || !session) {
+        await client!.invoke(new Api.messages.SetBotCallbackAnswer({
+            queryId: update.queryId,
+            message: isEn ? 'Selection expired. Please send the link again.' : '选择已过期或已失效，请重新发送链接。',
+            alert: true,
+        })).catch(() => undefined);
+        return;
+    }
+
+    const action = match[2];
+    const refreshCard = async () => {
+        const view = buildAlbumSelectionView(session, locale);
+        await client!.editMessage(update.peer, {
+            message: Number(update.msgId),
+            text: view.message,
+            parseMode: false,
+            buttons: view.buttons,
+        }).catch(() => undefined);
+    };
+
+    if (action === 'cancel') {
+        albumSelectionStore.consume(session.token, scope);
+        await client!.invoke(new Api.messages.SetBotCallbackAnswer({ queryId: update.queryId })).catch(() => undefined);
+        await client!.editMessage(update.peer, {
+            message: Number(update.msgId),
+            text: isEn ? 'Cancelled. No download started.' : '已取消本次选择，未开始下载。',
+            parseMode: false,
+            buttons: new Api.ReplyInlineMarkup({ rows: [] }),
+        }).catch(() => undefined);
+        return;
+    }
+
+    if (action === 'pick') {
+        session.mode = 'select';
+        await client!.invoke(new Api.messages.SetBotCallbackAnswer({ queryId: update.queryId })).catch(() => undefined);
+        await refreshCard();
+        return;
+    }
+
+    if (action === 'back') {
+        session.mode = 'choice';
+        await client!.invoke(new Api.messages.SetBotCallbackAnswer({ queryId: update.queryId })).catch(() => undefined);
+        await refreshCard();
+        return;
+    }
+
+    if (action.startsWith('t_')) {
+        const idx = Number(match[3]);
+        const target = session.items[idx];
+        if (target) {
+            if (session.selectedIds.has(target.id)) session.selectedIds.delete(target.id);
+            else session.selectedIds.add(target.id);
+        }
+        await client!.invoke(new Api.messages.SetBotCallbackAnswer({ queryId: update.queryId })).catch(() => undefined);
+        await refreshCard();
+        return;
+    }
+
+    if (action === 'videos') {
+        session.selectedIds.clear();
+        for (const item of session.items) {
+            if (item.kind === 'video') session.selectedIds.add(item.id);
+        }
+        await client!.invoke(new Api.messages.SetBotCallbackAnswer({
+            queryId: update.queryId,
+            message: isEn ? `Selected ${session.selectedIds.size} video(s)` : `已勾选 ${session.selectedIds.size} 个视频`,
+        })).catch(() => undefined);
+        await refreshCard();
+        return;
+    }
+
+    if (action === 'selall') {
+        for (const item of session.items) session.selectedIds.add(item.id);
+        await client!.invoke(new Api.messages.SetBotCallbackAnswer({ queryId: update.queryId })).catch(() => undefined);
+        await refreshCard();
+        return;
+    }
+
+    if (action === 'clear') {
+        session.selectedIds.clear();
+        await client!.invoke(new Api.messages.SetBotCallbackAnswer({ queryId: update.queryId })).catch(() => undefined);
+        await refreshCard();
+        return;
+    }
+
+    const chosenIds = action === 'all'
+        ? session.items.map(item => item.id)
+        : session.items.filter(item => session.selectedIds.has(item.id)).map(item => item.id);
+
+    if (chosenIds.length === 0) {
+        await client!.invoke(new Api.messages.SetBotCallbackAnswer({
+            queryId: update.queryId,
+            message: isEn ? 'Please select at least one file first.' : '请先勾选至少一个文件',
+            alert: true,
+        })).catch(() => undefined);
+        return;
+    }
+
+    albumSelectionStore.consume(session.token, scope);
+    await client!.invoke(new Api.messages.SetBotCallbackAnswer({
+        queryId: update.queryId,
+        message: isEn ? `Starting download (${chosenIds.length} files)...` : `开始下载（${chosenIds.length} 个文件）...`,
+    })).catch(() => undefined);
+    await client!.editMessage(update.peer, {
+        message: Number(update.msgId),
+        text: isEn
+            ? `✅ Submitting download for ${chosenIds.length} file(s)...\n📁 Save folder: ${session.folderLabel}`
+            : `✅ 已提交下载任务（共 ${chosenIds.length} 个文件）\n📁 保存目录：${session.folderLabel}`,
+        parseMode: false,
+        buttons: new Api.ReplyInlineMarkup({ rows: [] }),
+    }).catch(() => undefined);
+
+    const { message, link, destination } = session.context;
+    try {
+        const chatId = message.chatId!;
+        const baseFolder = destination ? destination.baseFolder : await resolveTelegramStorageFolderPersistent(chatId.toString(), null);
+        const folder = joinFolderPath(baseFolder, session.folderLabel);
+        const target = destination
+            ? destination.target
+            : (() => undefined)();
+        const resolvedTarget = target ?? await (async () => {
+            const selectedTarget = await consumeOrGetTelegramTargetState(chatId.toString());
+            return selectedTarget ? storageManager.getTarget(selectedTarget.provider, selectedTarget.accountId) : storageManager.getActiveTarget();
+        })();
+        const result = await downloadTelegramChannelRange(
+            client!,
+            message,
+            session.resolvedSource,
+            chosenIds[0],
+            chosenIds.length,
+            'older',
+            chosenIds,
+            folder,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            senderId,
+            resolvedTarget,
+            undefined,
+            link.fileName,
+            undefined,
+            'none',
+        );
+        if (!result.successful && !result.failed) {
+            await message.reply({ message: t(locale, 'bot.link.empty') });
+        }
+    } catch (error) {
+        await message.reply({ message: t(locale, 'bot.link.failed', { error: error instanceof Error ? error.message : String(error) }), parseMode: false });
+    }
+}
+
 async function downloadMessageLink(
     message: Api.Message,
     senderId: number,
@@ -1095,11 +1306,13 @@ async function downloadMessageLink(
     inspectDiscussion = true,
     destination?: { target: StorageTargetSnapshot; baseFolder: string | null },
     mediaGroupMode?: TelegramMediaGroupExpandMode,
+    inspectAlbum = true,
 ) {
     try {
         if (inspectDiscussion && link.commentId === undefined && await showCommentVideos(message, senderId, link, locale)) return;
         const resolvedMediaGroupMode: TelegramMediaGroupExpandMode = mediaGroupMode
             ?? (isTelegramSingleMediaLink(message.message || '') ? 'photo_only' : 'always');
+        if (inspectAlbum && resolvedMediaGroupMode !== 'none' && await showAlbumSelection(message, senderId, link, locale, resolvedMediaGroupMode, destination)) return;
         const chatId = message.chatId!;
         const result = await runTelegramMessageLinkDownload(link, {
             scopeKey: `${chatId}:${senderId}`,
@@ -3187,6 +3400,11 @@ export async function initTelegramBot(credentialsOverride?: TelegramBotCredentia
 
                 if (data.startsWith('cv_')) {
                     await handleCommentVideoChoice(callbackUpdate, data);
+                    return;
+                }
+
+                if (data.startsWith('ag_')) {
+                    await handleAlbumSelectionChoice(callbackUpdate, data);
                     return;
                 }
 
