@@ -664,7 +664,7 @@ async function handleGlobalSearchCallback(update: Api.UpdateBotCallbackQuery, da
     }
     const locale = await getTelegramUserLocaleOrDefault(senderId);
     const isEn = locale === 'en';
-    const match = /^gsearch_([a-f0-9]{16})_(dl_(\d+)|all|prev|next|folder|rename|confirm|back)$/.exec(data);
+    const match = /^gsearch_([a-f0-9]{16})_(dl_(\d+)|toggle_(\d+)|all|prev|next|folder|rename|confirm|back)$/.exec(data);
     const scope = `${callbackChatKey(update, senderId)}:${senderId}`;
     const session = match ? botSearchSessions.get(match[1], scope) : null;
     if (!match || !session) {
@@ -731,6 +731,24 @@ async function handleGlobalSearchCallback(update: Api.UpdateBotCallbackQuery, da
         return;
     }
 
+    if (action.startsWith('toggle_') && session.pendingDownload) {
+        const idx = Number(match[4]);
+        const byId = new Map(session.items.map(item => [item.id, item]));
+        const candidates = session.pendingDownload.itemIds
+            .map(id => byId.get(id))
+            .filter((item): item is TelegramChannelVideoSearchItem => Boolean(item) && !session.queuedIds.has(item!.id));
+        const toggled = candidates[idx];
+        if (toggled) {
+            const current = new Set(session.pendingDownload.selectedIds ?? candidates.map(item => item.id));
+            if (current.has(toggled.id)) current.delete(toggled.id);
+            else current.add(toggled.id);
+            session.pendingDownload.selectedIds = [...current];
+        }
+        await client!.invoke(new Api.messages.SetBotCallbackAnswer({ queryId: update.queryId })).catch(() => undefined);
+        await refreshMenu();
+        return;
+    }
+
     if (action === 'prev') {
         session.page = Math.max(0, session.page - 1);
         await client!.invoke(new Api.messages.SetBotCallbackAnswer({ queryId: update.queryId })).catch(() => undefined);
@@ -792,6 +810,7 @@ async function handleGlobalSearchCallback(update: Api.UpdateBotCallbackQuery, da
         session.pendingDownload = {
             mode: action === 'all' ? 'all' : 'single',
             itemIds: candidateTargets.map(item => item.id),
+            selectedIds: candidateTargets.map(item => item.id),
         };
         await client!.invoke(new Api.messages.SetBotCallbackAnswer({
             queryId: update.queryId,
@@ -802,21 +821,22 @@ async function handleGlobalSearchCallback(update: Api.UpdateBotCallbackQuery, da
     }
 
     const byId = new Map(session.items.map(item => [item.id, item]));
+    const selectedIdSet = new Set(session.pendingDownload?.selectedIds ?? session.pendingDownload?.itemIds ?? []);
     const targets = (session.pendingDownload?.itemIds || [])
+        .filter(id => selectedIdSet.has(id))
         .map(id => byId.get(id))
         .filter((item): item is TelegramChannelVideoSearchItem => Boolean(item) && !session.queuedIds.has(item!.id));
-    session.pendingDownload = undefined;
-    const customFileName = session.customFileName;
-    session.customFileName = undefined;
-
     if (targets.length === 0) {
         await client!.invoke(new Api.messages.SetBotCallbackAnswer({
             queryId: update.queryId,
-            message: isEn ? 'Already queued for download' : '已在下载队列中',
+            message: isEn ? 'Please select at least one item first' : '请先勾选至少一项再开始下载',
+            alert: true,
         })).catch(() => undefined);
-        await refreshMenu();
         return;
     }
+    session.pendingDownload = undefined;
+    const customFileName = session.customFileName;
+    session.customFileName = undefined;
 
     await client!.invoke(new Api.messages.SetBotCallbackAnswer({
         queryId: update.queryId,

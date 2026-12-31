@@ -105,8 +105,8 @@ test('album selection store and view render choice mode and interactive multi-se
         caption: '「共13部视频 附封面」',
         items: [
             { id: 14161, name: 'image_14161.jpg', size: 0, kind: 'photo' },
-            { id: 14162, name: '1.mp4', size: 20 * 1024 * 1024, kind: 'video' },
-            { id: 14163, name: '2.mp4', size: 30 * 1024 * 1024, kind: 'video' },
+            { id: 14162, name: '1.mp4', size: 20 * 1024 * 1024, duration: 2590, kind: 'video' },
+            { id: 14163, name: '2.mp4', size: 30 * 1024 * 1024, duration: 1445, kind: 'video' },
         ],
         context: 'ctx',
     });
@@ -126,7 +126,7 @@ test('album selection store and view render choice mode and interactive multi-se
     const selectView = buildAlbumSelectionView(session, 'zh-CN');
     assert.match(selectView.message, /已选 1\/3/);
     assert.match(selectView.message, /1\. ⬜ 🖼 image_14161\.jpg/);
-    assert.match(selectView.message, /2\. ✅ 🎬 1\.mp4/);
+    assert.match(selectView.message, /2\. ✅ 🎬 1\.mp4 · 20 MB · 43:10/);
     const selectButtons = selectView.buttons.rows.flatMap(r => r.buttons) as Api.KeyboardButtonCallback[];
     assert.ok(selectButtons.every(b => b.data.length <= 64));
     assert.ok(selectButtons.some(b => b.text === '✅ 2'));

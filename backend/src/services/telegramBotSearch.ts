@@ -37,6 +37,7 @@ export function buildBotSearchShortcutKeyboard(locale: TelegramLocale = DEFAULT_
 export interface BotSearchPendingDownload {
     mode: 'all' | 'single';
     itemIds: string[];
+    selectedIds?: string[];
 }
 
 export interface BotSearchSession {
@@ -236,30 +237,55 @@ export function buildBotSearchPageView(
     const isEn = locale === 'en';
     if (session.pendingDownload) {
         const byId = new Map(session.items.map(item => [item.id, item]));
-        const selected = session.pendingDownload.itemIds
+        const candidates = session.pendingDownload.itemIds
             .map(id => byId.get(id))
             .filter((item): item is TelegramChannelVideoSearchItem => Boolean(item) && !session.queuedIds.has(item!.id));
-        if (selected.length > 0) {
-            const isBatch = selected.length > 1;
+        if (candidates.length > 0) {
+            const selectedSet = new Set(session.pendingDownload.selectedIds ?? candidates.map(item => item.id));
+            const selectedCount = candidates.filter(item => selectedSet.has(item.id)).length;
+            const isBatch = candidates.length > 1;
             const title = isEn
-                ? (isBatch ? `📦 Confirm download (${selected.length} items)` : '📄 Confirm download')
-                : (isBatch ? `📦 确认下载（共 ${selected.length} 项）` : '📄 确认下载');
+                ? (isBatch ? `📦 Confirm download (${selectedCount}/${candidates.length} selected)` : '📄 Confirm download')
+                : (isBatch ? `📦 确认下载（已选 ${selectedCount}/${candidates.length} 项）` : '📄 确认下载');
             const folderLine = isEn ? `📁 Save folder: ${session.folder}` : `📁 保存目录：${session.folder}`;
             const namingLine = session.customFileName
                 ? (isEn
-                    ? (isBatch ? `📝 File naming: prefix "${session.customFileName}" (auto-numbered)` : `📝 File name: ${session.customFileName}`)
-                    : (isBatch ? `📝 文件命名：自定义前缀「${session.customFileName}」（自动编号）` : `📝 文件命名：${session.customFileName}`))
+                    ? (selectedCount > 1 ? `📝 File naming: prefix "${session.customFileName}" (auto-numbered)` : `📝 File name: ${session.customFileName}`)
+                    : (selectedCount > 1 ? `📝 文件命名：自定义前缀「${session.customFileName}」（自动编号）` : `📝 文件命名：${session.customFileName}`))
                 : (isEn ? '📝 File naming: Keep original filename' : '📝 文件命名：保留原文件名');
             const lines: string[] = [title, folderLine, namingLine, ''];
-            selected.forEach((item, index) => {
+            candidates.forEach((item, index) => {
+                const checked = selectedSet.has(item.id);
                 const meta = [formatBotSearchBytes(item.size), formatBotSearchDuration(item.duration)].filter(Boolean).join(' · ');
-                lines.push(`${index + 1}. ${item.fileName}${meta ? ` (${meta})` : ''}`);
+                const captionTitle = item.caption ? item.caption.split(/\r?\n/)[0]?.trim().slice(0, 60) : '';
+                const headline = captionTitle && captionTitle !== item.fileName
+                    ? `${captionTitle} (${item.fileName})`
+                    : item.fileName;
+                lines.push(`${index + 1}. ${isBatch ? `${checked ? '✅' : '⬜'} ` : ''}${headline}${meta ? ` · ${meta}` : ''}`);
             });
-            const rows: Api.KeyboardButtonRow[] = [
+            const rows: Api.KeyboardButtonRow[] = [];
+            if (isBatch) {
+                for (let start = 0; start < candidates.length; start += 5) {
+                    const chunk = candidates.slice(start, start + 5);
+                    rows.push(new Api.KeyboardButtonRow({
+                        buttons: chunk.map((item, offset) => {
+                            const idx = start + offset;
+                            const checked = selectedSet.has(item.id);
+                            return new Api.KeyboardButtonCallback({
+                                text: `${checked ? '✅' : '⬜'} ${idx + 1}`,
+                                data: Buffer.from(`gsearch_${session.token}_toggle_${idx}`),
+                            });
+                        }),
+                    }));
+                }
+            }
+            rows.push(
                 new Api.KeyboardButtonRow({
                     buttons: [
                         new Api.KeyboardButtonCallback({
-                            text: isEn ? '✅ Start download' : '✅ 立即开始下载',
+                            text: isEn
+                                ? (isBatch ? `✅ Start download (${selectedCount})` : '✅ Start download')
+                                : (isBatch ? `✅ 立即开始下载 (${selectedCount})` : '✅ 立即开始下载'),
                             data: Buffer.from(`gsearch_${session.token}_confirm`),
                         }),
                         new Api.KeyboardButtonCallback({
@@ -280,7 +306,7 @@ export function buildBotSearchPageView(
                         }),
                     ],
                 }),
-            ];
+            );
             return { message: lines.join('\n'), buttons: new Api.ReplyInlineMarkup({ rows }) };
         }
         session.pendingDownload = undefined;
