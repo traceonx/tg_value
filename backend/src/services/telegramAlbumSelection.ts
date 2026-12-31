@@ -15,6 +15,7 @@ export interface AlbumSelectableItem {
     id: number;
     name: string;
     size: number;
+    duration?: number;
     kind: AlbumItemKind;
 }
 
@@ -32,6 +33,24 @@ export interface AlbumSelectionSession<TContext = unknown> {
 }
 
 const ALBUM_SELECTION_TTL_MS = 15 * 60_000;
+
+function extractVideoDuration(message: Api.Message): number | undefined {
+    const doc = (message.document || (message.media as any)?.document) as Api.Document | undefined;
+    const attrs = Array.isArray(doc?.attributes) ? doc.attributes : [];
+    const videoAttr = attrs.find((attr: any) => attr instanceof Api.DocumentAttributeVideo || attr?.className === 'DocumentAttributeVideo') as any;
+    const duration = Number(videoAttr?.duration);
+    return Number.isFinite(duration) && duration > 0 ? Math.round(duration) : undefined;
+}
+
+function formatDuration(seconds?: number): string {
+    if (!seconds || !Number.isFinite(seconds) || seconds <= 0) return '';
+    const total = Math.round(seconds);
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
 
 function classifyAlbumItem(message: Api.Message, mimeType: string): AlbumItemKind {
     const media = getDownloadableMedia(message);
@@ -74,10 +93,12 @@ export async function scanAlbumItemsForLink(
         const displayName = (info.generatedName && firstCaptionLine ? firstCaptionLine : info.fileName)
             .replace(/[\r\n\t]/g, ' ')
             .slice(0, 60);
+        const duration = extractVideoDuration(msg);
         items.push({
             id: msg.id,
             name: displayName,
             size: getEstimatedFileSize(msg),
+            ...(duration !== undefined ? { duration } : {}),
             kind,
         });
     }
@@ -203,8 +224,11 @@ export function buildAlbumSelectionView(
     const lines = [header, folderLine, ''];
     session.items.forEach((item, index) => {
         const checked = session.selectedIds.has(item.id);
-        const sizeText = item.size > 0 ? ` · ${formatBytes(item.size, locale)}` : '';
-        lines.push(`${index + 1}. ${checked ? '✅' : '⬜'} ${kindEmoji(item.kind)} ${item.name}${sizeText}`);
+        const meta = [
+            item.size > 0 ? formatBytes(item.size, locale) : '',
+            formatDuration(item.duration),
+        ].filter(Boolean).join(' · ');
+        lines.push(`${index + 1}. ${checked ? '✅' : '⬜'} ${kindEmoji(item.kind)} ${item.name}${meta ? ` · ${meta}` : ''}`);
     });
 
     const rows: Api.KeyboardButtonRow[] = [];
